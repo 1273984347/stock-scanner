@@ -2,7 +2,7 @@
 
 > **来源**：2026-11-07 RF-01 分阶段重构（Phase 0 → Phase 3）的真实执行过程。
 > **范围**：只收录**本项目实际踩到过**的坑，每条都带可复算证据；不含"可能会踩"的泛泛而谈。
-> **规模**：**150 个编号（P-01～P-150）**，分十三类；其中 148 条有独立正文条目，
+> **规模**：**151 个编号（P-01～P-151）**，分十三类；其中 149 条有独立正文条目，
 > P-62～P-65 仅见于下方「一句话索引」（既有状态，append-only 不补写）。
 > **本行是当前编号数的唯一真源**：其它文档一律引用本行，不硬编码数字；
 > 文末「文档状态」里的历史「共 N 条」是当时的取证记录，按 append-only 保留。
@@ -3877,3 +3877,21 @@ Playwright 断言全部改为当前 DOM，新增 `mockApi.ts` 确定性替身与
 
 **推广**：DOM 类名是跨文件契约；渲染与消费必须共用同一真源或至少有一致性判据。
 自动化路径：① 机器判据 `tests/test_sidebar_selector_contract.py` + e2e 点击断言。
+
+### P-151 · e2e 接进 CI 后 runner OS 漂移：Playwright 1.60 不支持 ubuntu-latest 的 26.04
+
+**现象**：2026-11-29 首次三平台 CI 中 `gates` 与 3 OS pytest 全绿，唯新增 `e2e` job
+在 `Install Chromium` 14 秒失败：`BEWARE: your OS is not officially supported...
+installing dependencies for ubuntu26.04-x64 as a fallback` / `Cannot install dependencies
+for ubuntu26.04-x64 with Playwright 1.60.0`。本地 13/13 全绿掩盖了这个环境差异。
+
+**根因**：`ubuntu-latest` 已滚动到 Ubuntu 26.04；Playwright 1.60 的支持矩阵不含 26.04。
+锁文件把 1.60.0 钉死，导致 CI 必然失败。若把 runner 固定到旧 OS 或删 `--with-deps`
+只是压症状——问题在依赖版本落后于 runner 漂移。
+
+**修复**：升级 `@playwright/test` 到 1.65.1（官方发布说明明确新增 Ubuntu 26.04 支持），
+同步 `package.json` 与 `package-lock.json`；本地复跑 e2e 13/13，再推送触发完整 CI。
+
+**推广**：CI 新增浏览器 job 时，锁文件版本必须与 `runner OS` 的支持矩阵同步核对；
+"本地绿"不能替代 CI 实跑。自动化路径：① CI `e2e` job 的 `Install Chromium` 步骤；
+② 上提 AGENTS §4.1 的 `npm run test:e2e` 验收项。
