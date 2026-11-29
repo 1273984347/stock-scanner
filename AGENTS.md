@@ -204,8 +204,8 @@ infra  ←  data  ←  scoring  ←  strategy
 # L0 语法
 python -m compileall -q lib scripts tests reporter backtest
 
-# L1 全量测试（当前基线：1721 passed / 12 skipped / 5 failed，2026-11-20；
-#     5 failed 为 HEAD 既有，经 stash 同口径对照实验证实，非回归）
+# L1 全量测试（当前基线：1853 passed / 6 skipped / 0 failed，2026-11-29 实测；
+#     tests/test_e2e.py 已去除 skipif(True)，12 条新增判据计入）
 python -m pytest tests/ -q --tb=line -p no:warnings -o log_cli=false
 
 # L2 契约快照（API 对外契约漂移门禁）
@@ -247,6 +247,9 @@ python scripts/gates/concurrency_probe.py --check
 # 文档结构自检（本次文档分层重构新增；见 §7 D7）
 python scripts/gates/doc_structure_check.py --check
 
+# 浏览器端到端判据（2026-11-29 新增；静态服务 + mockApi，零网络依赖）
+npm run test:e2e
+
 # 数据源 host 级诊断（非门禁）：东财按 host 部分可用，别用「东财能不能通」下结论
 # --strict 仅在「要求全部 host 可用」的部署环境使用（本机 push2 长期不可用）
 python scripts/host_health_probe.py
@@ -277,6 +280,7 @@ python scripts/kline_coverage_probe.py --strict
 | L9 | `[PASS] offload switch: 32 endpoints migration-AST-equivalent + 5 intentionally diverged`；37 个迁移固定 commit 源码 AST 逐语句等价；off/on 整份响应字段顺序一致；线程池 off=0 / on=1 且工作线程与主线程不同；消费者登记与实际调用点双向对齐 |
 | L10 | `[PASS] concurrency: 37 endpoints x 20 concurrent x 3 rounds`；P95 按**批次发起**计时、`on <= off × 1.10`（不得放宽阈值）、37/37 改善；前端路径「L7 扫描器重算 vs 登记清单」成员+数量双校验；Tier B 登记 0 未分类、新增阻塞符号未登记即判红 |
 | 文档结构 | `[PASS] doc structure: 5 files / 0 dangling ref / 0 duplicated block`（见 §7 D7） |
+| 浏览器 e2e | `[PASS] 13 passed`（当前 DOM + BLOCK_NEW_RISK 0% + 侧栏切换；CI 独立 `e2e` job） |
 
 ### 4.2 覆盖率门禁
 
@@ -287,9 +291,11 @@ python scripts/kline_coverage_probe.py --strict
 
 ### 4.3 CI 门禁
 
-- 当前 `on:` 仅 `workflow_dispatch`（GitHub Actions 免费额度耗尽）
-- **额度恢复后**：在 `.github/workflows/test.yml` 的 `on:` 下加回 `push:` / `pull_request:` 两行即可
-- 推前本地跑 `scripts/ci_sim.py --ref HEAD` 全 PASS
+- 当前 `on:` = `push` / `pull_request` / `workflow_dispatch`（2026-11-29 实测）；
+  `push/PR` 以 `paths-ignore` 跳过纯 `.md` / `LICENSE` 提交，3 OS × 3.12 为主路径；
+  `gates` 与 `e2e` 为 Ubuntu 独立 job；`workflow_dispatch` 才展开 3.10/3.11 兼容矩阵
+- 本地浏览器判据：`npm run test:e2e`（静态文件服务 + `mockApi.ts`，不依赖真实行情/扫描）
+- 提交前按 §4.1 串行跑 L0–L10 与浏览器判据；不再引用已删除的 `scripts/ci_sim.py`
 
 ### 4.4 改动前必须做的事
 

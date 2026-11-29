@@ -44,7 +44,7 @@ function showShortcutsHelp() {
 // 处理 Enter/Space 激活按钮和链接
 function handleActivation(e) {
   const target = e.target;
-  if (target.matches('.nav-item, .tf-btn, .ind-btn, .theme-option, button')) {
+  if (target.matches('.sb-item, .tf-btn, .ind-btn, .theme-option, button')) {
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
       target.click();
@@ -114,7 +114,7 @@ export function initShortcuts() {
   }
 
   // 为所有可交互元素添加 tabindex
-  document.querySelectorAll('.nav-item, .tf-btn, .ind-btn, .theme-option').forEach(el => {
+  document.querySelectorAll('.sb-item, .tf-btn, .ind-btn, .theme-option').forEach(el => {
     if (!el.hasAttribute('tabindex')) {
       el.tabIndex = 0;
     }

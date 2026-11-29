@@ -10,6 +10,7 @@
  */
 import { stateManager } from '/js/state.js';
 import { apiClient } from '/js/api.js';
+import { macroGateInfo, percentText } from '/js/contracts/macro_gate.js';
 
 function el(tag, cls, txt) {
   const e = document.createElement(tag);
@@ -43,15 +44,15 @@ class AppleDeck {
     // 宏观门控 → hero
     this._subs.push(stateManager.subscribe('dashboard.market.macro_gate', (v) => {
       if (!v) return;
-      const map = { ALLOW_FULL: '通过', REDUCE_RISK: '减仓', BLOCK_NEW_RISK: '拦截' };
-      this._stat('macro', map[v.state] || v.state || '--', v.state === 'BLOCK_NEW_RISK' ? 'down' : v.state === 'REDUCE_RISK' ? '' : 'up');
+      const info = macroGateInfo(v.state);
+      this._stat('macro', info.label, info.tone);
       this._syncHero();
     }));
 
     // 仓位 → hero
     this._subs.push(stateManager.subscribe('dashboard.market.exposure', (v) => {
       if (!v) return;
-      this._stat('exposure', ((v.exposure || 0.7) * 100).toFixed(0) + '%', '');
+      this._stat('exposure', percentText(v.exposure), '');
       this._syncHero();
     }));
 
@@ -64,11 +65,11 @@ class AppleDeck {
       this._syncHero();
     }));
 
-    // 候选股数 → hero + 卡片网格
+    // 候选股数 → hero。卡片网格只由 scan.results 驱动：
+    // dashboard 每 60s 轮询一次，若在这里再打 /api/scan 会造成重复全量扫描与覆盖竞态。
     this._subs.push(stateManager.subscribe('dashboard.total_candidates', (v) => {
       this._stat('candidates', String(v ?? '--'), '');
       this._syncHero();
-      if (v != null) this._loadWatch();
     }));
 
     // 扫描结果 → 卡片网格（真实候选）
@@ -123,11 +124,15 @@ class AppleDeck {
   _syncHero() {
     const sub = document.getElementById('heroSub');
     if (!sub) return;
-    const d = new Date();
-    const pad = (n) => String(n).padStart(2, '0');
-    const date = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
     const ts = stateManager.get('dashboard.timestamp');
-    sub.textContent = date + ' · 收盘后' + (ts ? ' · ' + String(ts).slice(11, 19) : '');
+    if (!ts) {
+      sub.textContent = '-- · 等待数据';
+      return;
+    }
+    const stamp = String(ts);
+    const date = stamp.slice(0, 10);
+    const time = stamp.slice(11, 19);
+    sub.textContent = date + ' · 收盘后' + (time ? ' · ' + time : '');
   }
 
   // ── 卡片网格 ──
@@ -205,32 +210,6 @@ class AppleDeck {
     this._drawGrid();
   }
 
-  async _loadWatch() {
-    try {
-      const res = await apiClient.get('/api/scan');
-      if (res && res.results) {
-        const results = res.results;
-        const rows = [];
-        Object.keys(results).forEach((strategy) => {
-          if (strategy === '热门板块') return;
-          const items = Array.isArray(results[strategy]) ? results[strategy] : [];
-          items.forEach((it) => {
-            const code = normCode(it['代码'] || it.code);
-            if (!code || code === '000000') return;
-            rows.push(Object.assign({}, it, { __strategy: strategy }));
-          });
-        });
-        if (rows.length) {
-          this._setWatch(rows, '个股');
-        } else if (Array.isArray(results['热门板块']) && results['热门板块'].length) {
-          this._setWatch(results['热门板块'], '热门板块');
-        }
-      }
-    } catch (e) {
-      // 扫描未就绪时静默保留已有数据
-    }
-  }
-
   _drawGrid() {
     const body = this._gridBody;
     if (!body) return;
@@ -273,6 +252,8 @@ class AppleDeck {
         tile.appendChild(el('div', 'leader', t.leader));
       }
       const sp = el('div', 'spark');
+      sp.title = '走势示意（非真实历史价）';
+      sp.setAttribute('aria-label', '走势示意，非真实历史价');
       const base = t.chg != null ? Number(t.chg) : 0;
       const n = 12;
       for (let i = 0; i < n; i++) {
@@ -283,6 +264,7 @@ class AppleDeck {
         sp.appendChild(bar);
       }
       tile.appendChild(sp);
+      tile.appendChild(el('div', 'c spark-hint', '走势示意'));
       tile.addEventListener('click', () => {
         this._activeCode = t.code;
         this._drawGrid();

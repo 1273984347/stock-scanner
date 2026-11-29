@@ -1,6 +1,7 @@
 import { stateManager } from '/js/state.js';
 import { apiClient } from '/js/api.js';
 import { esc } from '/js/renderers/utils.js';
+import { macroGateInfo, percentText } from '/js/contracts/macro_gate.js';
 
 /**
  * RiskRenderer — 风控中心面板渲染器
@@ -32,9 +33,9 @@ class RiskRenderer {
 
     // 宏观门控
     const mg = r.macro_gate || {};
-    const mgClass = mg.state === 'BLOCK_NEW_RISK' ? 'tag-down' : mg.state === 'REDUCE_RISK' ? 'tag-warn' : 'tag-up';
+    const info = macroGateInfo(mg.state);
     alertsEl.appendChild(this._alertCard('宏观门控',
-      `<span class="tag ${esc(mgClass)}">${esc(mg.state || 'UNKNOWN')}</span><br>${esc(mg.reasoning || '--')}<br>仓位乘数: ${esc(((mg.multiplier || 1) * 100).toFixed(0))}%`
+      `<span class="tag ${esc(info.alertTone)}">${esc(info.label)}</span><br>${esc(mg.reasoning || '--')}<br>仓位乘数: ${esc(percentText(mg.multiplier))}`
     ));
 
     // 风险预算
@@ -109,12 +110,15 @@ class RiskRenderer {
     if (state === 'BLOCK_NEW_RISK') {
       recEl.innerHTML = '<span class="tag tag-down">严重预警</span> 建议暂停新开仓，减仓至安全水平';
       recEl.style.color = 'var(--down)';
-    } else if (state === 'REDUCE_RISK') {
+    } else if (state === 'ALLOW_REDUCED') {
       recEl.innerHTML = '<span class="tag tag-warn">谨慎操作</span> 建议控制仓位，避免追高';
       recEl.style.color = 'var(--warn)';
-    } else {
+    } else if (state === 'ALLOW_FULL') {
       recEl.innerHTML = '<span class="tag tag-up">风控通过</span> 可正常交易，注意组合分散化';
       recEl.style.color = 'var(--up)';
+    } else {
+      recEl.innerHTML = '<span class="tag tag-warn">状态未知</span> 门控状态缺失，请检查数据源';
+      recEl.style.color = 'var(--warn)';
     }
   }
 

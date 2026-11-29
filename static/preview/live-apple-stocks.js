@@ -176,9 +176,10 @@ async function loadAll() {
     if (m) {
       setStat('sentiment', m.sentiment != null ? Number(m.sentiment).toFixed(2) : '--',
         m.sentiment > 0.2 ? 'up' : m.sentiment < -0.2 ? 'down' : '');
-      const map = { ALLOW_FULL:'通过', REDUCE_RISK:'减仓', BLOCK_NEW_RISK:'拦截' };
-      setStat('macro', map[m.macro_gate?.state] || m.macro_gate?.state || '--',
-        m.macro_gate?.state === 'BLOCK_NEW_RISK' ? 'down' : m.macro_gate?.state === 'REDUCE_RISK' ? '' : 'up');
+      const map = { ALLOW_FULL:'通过', ALLOW_REDUCED:'减仓', BLOCK_NEW_RISK:'拦截' };
+      const state = m.macro_gate?.state;
+      setStat('macro', map[state] || '--',
+        state === 'BLOCK_NEW_RISK' ? 'down' : state === 'ALLOW_REDUCED' ? '' : state === 'ALLOW_FULL' ? 'up' : '');
       setStat('exposure', m.exposure?.exposure != null ? Math.round(m.exposure.exposure*100)+'%' : '--');
       setStat('sharpe', m.sharpe_ratio != null ? Number(m.sharpe_ratio).toFixed(2) : '--');
       setStat('positions', String(m.n_positions || 0));

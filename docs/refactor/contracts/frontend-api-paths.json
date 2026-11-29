@@ -248,7 +248,6 @@
       "normalized": "/api/scan",
       "raw": "/api/scan",
       "sources": [
-        "static/js/apple_deck.js",
         "static/js/main.js",
         "static/js/polling.js",
         "static/preview/live-apple-stocks.js"

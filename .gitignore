@@ -25,6 +25,15 @@ dist/
 # Vendor（不应入库）
 node_modules/
 
+# 前端设计稿：源稿（HTML/JS/README）入库，仅忽略构建与截图产物
+docs/preview/.cache/
+docs/preview/screenshots/
+docs/preview/*-rendered.html
+docs/preview/*.png
+docs/preview/*.jpg
+docs/preview/*.jpeg
+docs/preview/*.webp
+
 # 运行时日志（每日 paper trading / TDX 更新 / 跟踪）
 logs/
 

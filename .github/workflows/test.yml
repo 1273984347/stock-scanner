@@ -188,3 +188,24 @@ jobs:
       - name: Run tests
         if: matrix.python-version != '3.12'
         run: pytest tests/ -v --tb=short
+
+  # 2026-11-29 对抗性审查 P0-2 补入：浏览器端 DOM/状态判据此前从未进 CI。
+  # 静态服务 + mockApi 拦截，不依赖真实行情/扫描；只跑 Chromium，避免额度翻倍。
+  e2e:
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Install dependencies
+        run: npm ci
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Run browser e2e
+        env:
+          CI: '1'
+        run: npm run test:e2e

@@ -107,7 +107,7 @@ export class Sidebar {
 
   bindEvents() {
     this.container.addEventListener('click', (e) => {
-      const item = e.target.closest('.nav-item');
+      const item = e.target.closest('.sb-item');
       if (item) {
         this.activePanel = item.dataset.panel;
         // 窄栏点击导航项 ⇒ 展开显示完整标签；再次点击同项 ⇒ 收起

@@ -1,4 +1,5 @@
 import { stateManager } from '/js/state.js';
+import { macroGateInfo, percentText } from '/js/contracts/macro_gate.js';
 
 /**
  * 色调切换 —— 保留元素原有类名，只增删色调类。
@@ -37,10 +38,10 @@ class MetricsRenderer {
     this._unsubscribers.push(
       stateManager.subscribe('dashboard.market.macro_gate', (v) => {
         if (!v) return;
-        const stateMap = { 'ALLOW_FULL': '通过', 'REDUCE_RISK': '减仓', 'BLOCK_NEW_RISK': '拦截' };
+        const info = macroGateInfo(v.state);
         const macroEl = document.getElementById('macroState');
-        macroEl.textContent = stateMap[v.state] || v.state || '--';
-        setTone(macroEl, v.state === 'BLOCK_NEW_RISK' ? 'text-down' : v.state === 'REDUCE_RISK' ? 'text-warn' : 'text-up');
+        macroEl.textContent = info.label;
+        setTone(macroEl, info.textTone);
         document.getElementById('macroLabel').textContent = v.reasoning || '';
       })
     );
@@ -49,9 +50,9 @@ class MetricsRenderer {
     this._unsubscribers.push(
       stateManager.subscribe('dashboard.market.exposure', (v) => {
         if (!v) return;
-        document.getElementById('exposure').textContent = ((v.exposure || 0.7) * 100).toFixed(0) + '%';
+        document.getElementById('exposure').textContent = percentText(v.exposure);
         const macro = stateManager.get('dashboard.market.macro_gate') || {};
-        document.getElementById('exposureLabel').textContent = '仓位乘数: ' + ((macro.multiplier || 1) * 100).toFixed(0) + '%';
+        document.getElementById('exposureLabel').textContent = '仓位乘数: ' + percentText(macro.multiplier);
       })
     );
 

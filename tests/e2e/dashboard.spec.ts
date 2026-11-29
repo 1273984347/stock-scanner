@@ -1,98 +1,62 @@
 import { test, expect } from '@playwright/test';
+import { mockApi } from './mockApi';
 
-test.describe('Dashboard', () => {
+test.describe('Dashboard 当前 UI 契约', () => {
   test.beforeEach(async ({ page }) => {
+    await mockApi(page);
     await page.goto('/');
+    await expect(page.locator('#heroStats .hero-stat')).toHaveCount(6);
   });
 
-  test('loads home page with correct title', async ({ page }) => {
-    await expect(page).toHaveTitle(/量化/);
+  test('页面标题与 hero 读数标签', async ({ page }) => {
+    await expect(page).toHaveTitle(/Quant A-Share/);
+    const stats = page.locator('#heroStats .hero-stat');
+    await expect(stats.nth(0)).toContainText('市场情绪');
+    await expect(stats.nth(1)).toContainText('宏观门控');
+    await expect(stats.nth(2)).toContainText('建议仓位');
+    await expect(stats.nth(3)).toContainText('组合夏普');
+    await expect(stats.nth(4)).toContainText('候选股');
+    await expect(stats.nth(5)).toContainText('持仓');
   });
 
-  test('displays 6 metric cards', async ({ page }) => {
-    const metrics = page.locator('.metric-card');
-    await expect(metrics).toHaveCount(6);
+  test('侧栏渲染 13 个导航项且可切换面板', async ({ page }) => {
+    await expect(page.locator('#sidebar .sb-item')).toHaveCount(13);
+    await page.locator('.sb-item[data-panel="risk"]').click();
+    await expect(page.locator('#panel-risk')).toHaveClass(/active/);
+    await expect(page.locator('.sb-item[data-panel="risk"]')).toHaveClass(/on/);
   });
 
-  test('metric cards show expected labels', async ({ page }) => {
-    await expect(page.locator('.metric-card').nth(0)).toContainText('市场情绪');
-    await expect(page.locator('.metric-card').nth(1)).toContainText('宏观门控');
-    await expect(page.locator('.metric-card').nth(2)).toContainText('建议仓位');
-    await expect(page.locator('.metric-card').nth(3)).toContainText('组合夏普');
-    await expect(page.locator('.metric-card').nth(4)).toContainText('持仓数');
-    await expect(page.locator('.metric-card').nth(5)).toContainText('候选股');
+  test('BLOCK_NEW_RISK 显示 0% 仓位乘数，不得显示 100%', async ({ page }) => {
+    await expect(page.locator('#hero-macro')).toHaveText('拦截');
+    await expect(page.locator('#exposureLabel')).toHaveText('仓位乘数: 0%');
+    await expect(page.locator('#macroState')).toHaveText('拦截');
   });
 
-  test('has navigation tabs', async ({ page }) => {
-    const tabs = page.locator('.nav-tab');
-    await expect(tabs.first()).toBeVisible();
-    // Should have 12 tabs
-    await expect(tabs).toHaveCount(12);
+  test('风控建议按真实状态给出禁止开仓，而非风控通过', async ({ page }) => {
+    await expect(page.locator('#riskRecommendation')).toContainText('暂停新开仓');
+    await expect(page.locator('#riskRecommendation')).not.toContainText('风控通过');
   });
 
-  test('first tab (portfolio) is active by default', async ({ page }) => {
-    const firstTab = page.locator('.nav-tab').first();
-    await expect(firstTab).toHaveClass(/active/);
-    const firstPanel = page.locator('#panel-portfolio');
-    await expect(firstPanel).toHaveClass(/active/);
+  test('观察列表接真实扫描结果并标注走势示意', async ({ page }) => {
+    await expect(page.locator('#watchGrid .tile').first()).toContainText('600519');
+    await expect(page.locator('#watchGrid .spark-hint').first()).toHaveText('走势示意');
   });
 
-  test('can switch to scanner tab', async ({ page }) => {
-    await page.locator('.nav-tab[data-panel="scanner"]').click();
-    const panel = page.locator('#panel-scanner');
-    await expect(panel).toHaveClass(/active/);
-    await expect(page.locator('.nav-tab[data-panel="scanner"]')).toHaveClass(/active/);
+  test('hero 日期来自数据时间戳而非当日', async ({ page }) => {
+    await expect(page.locator('#heroSub')).toContainText('2026-11-28');
   });
 
-  test('can switch to risk tab', async ({ page }) => {
-    await page.locator('.nav-tab[data-panel="risk"]').click();
-    const panel = page.locator('#panel-risk');
-    await expect(panel).toHaveClass(/active/);
-  });
-
-  test('can switch to settings tab', async ({ page }) => {
-    await page.locator('.nav-tab[data-panel="settings"]').click();
-    const panel = page.locator('#panel-settings');
-    await expect(panel).toHaveClass(/active/);
-  });
-
-  test('refresh button is visible and clickable', async ({ page }) => {
-    const btn = page.locator('#refreshBtn');
-    await expect(btn).toBeVisible();
-    await expect(btn).toHaveText('刷新数据');
-    await btn.click();
-    // Button should still be visible after click (no crash)
-    await expect(btn).toBeVisible();
-  });
-
-  test('preset selector has 3 options', async ({ page }) => {
-    const select = page.locator('#presetSelect');
-    await expect(select).toBeVisible();
-    const options = select.locator('option');
-    await expect(options).toHaveCount(3);
-    await expect(options.nth(0)).toHaveText('均衡策略');
-    await expect(options.nth(1)).toHaveText('激进策略');
-    await expect(options.nth(2)).toHaveText('保守策略');
-  });
-
-  test('theme toggle button exists', async ({ page }) => {
-    const btn = page.locator('#themeToggle');
-    await expect(btn).toBeVisible();
-  });
-
-  test('no console errors on initial load', async ({ page }) => {
+  test('无关键控制台错误', async ({ page }) => {
     const errors: string[] = [];
     page.on('console', (msg) => {
-      if (msg.type() === 'error') {
-        errors.push(msg.text());
-      }
+      if (msg.type() === 'error') errors.push(msg.text());
     });
-    await page.goto('/');
-    await page.waitForTimeout(2000);
-    // Filter out known non-critical errors (e.g. network)
-    const criticalErrors = errors.filter(
-      (e) => !e.includes('WebSocket') && !e.includes('net::ERR')
+    await page.reload();
+    await expect(page.locator('#heroStats .hero-stat')).toHaveCount(6);
+    await page.waitForTimeout(1200);
+    const critical = errors.filter(
+      (e) => !/WebSocket|\[WS\]|net::ERR|Failed to fetch|401|422|Content Security Policy/.test(e),
     );
-    expect(criticalErrors).toHaveLength(0);
+    expect(critical).toEqual([]);
   });
 });

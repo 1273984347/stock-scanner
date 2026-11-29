@@ -812,7 +812,7 @@ function initKeyboardShortcuts() {
 }
 
 function navigateTab(direction) {
-  const tabs = [...document.querySelectorAll('.nav-item')];
+  const tabs = [...document.querySelectorAll('.sb-item')];
   const activeIdx = tabs.findIndex(t => t.classList.contains('active'));
   const nextIdx = Math.max(0, Math.min(tabs.length - 1, activeIdx + direction));
   if (nextIdx !== activeIdx) tabs[nextIdx]?.click();

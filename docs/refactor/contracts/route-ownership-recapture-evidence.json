@@ -1,0 +1,30 @@
+{
+  "date": "2026-11-29",
+  "gate": "L7 route_ownership_check",
+  "reason": "P0-2 修复删除 apple_deck.js 的重复 GET /api/scan（dashboard 60s 轮询触发全量扫描与覆盖竞态）；前端路径来源随之合法减少。",
+  "expected_change": {
+    "file": "docs/refactor/contracts/frontend-api-paths.json",
+    "path": "/api/scan",
+    "field": "sources",
+    "before": [
+      "static/js/apple_deck.js",
+      "static/js/main.js",
+      "static/js/polling.js",
+      "static/preview/live-apple-stocks.js"
+    ],
+    "after": [
+      "static/js/main.js",
+      "static/js/polling.js",
+      "static/preview/live-apple-stocks.js"
+    ]
+  },
+  "unchanged": {
+    "route-ownership.json": "byte-identical (diff exit 0)",
+    "other_frontend_records": "byte-identical；全部差异仅为上述单个 sources 数组"
+  },
+  "reproducibility": {
+    "two_independent_captures": "byte-identical for frontend-api-paths.json and route-ownership.json",
+    "temp_dir": "cache/route_recapture_20261129"
+  },
+  "decision": "按 G4 做字段级取证后重建基线；未放宽判据、未新增豁免。"
+}

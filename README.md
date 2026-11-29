@@ -242,7 +242,8 @@ python -m py_compile <file>.py          # 单文件语法检查
 | Python | 3.12（主路径，3 OS × 门禁矩阵） |
 | 依赖 | `requirements.lock.txt` 精确版本（3.12）；3.10/3.11 兼容性仅手动 `workflow_dispatch` 探测 |
 | 门禁 | L0–L10 全层：契约快照 / 双跑对拍 / 回测口径 / 评分基线 / 路由归属 / 阻塞 IO / offload 开关 / 并发压测 |
-| 最近基线 | 2026-11-28：L1 **1841 passed / 13 skipped / 0 failed**，L0–L10 全绿 |
+| 浏览器 e2e | Ubuntu 独立 job：13 条 Playwright，覆盖当前 DOM、风控门控显示与面板切换（静态服务 + mockApi） |
+| 最近基线 | 2026-11-29：L1 **1853 passed / 6 skipped / 0 failed**，L0–L10 全绿，浏览器 e2e **13 passed** |
 
 **非目标与限制**（诚实声明，避免误用）：
 
