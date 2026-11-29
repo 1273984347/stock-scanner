@@ -51,8 +51,7 @@ def test_p0_3_adaptive_state_deepcopy_isolates_writes():
         train_days=20,
         validation_days=5,
         step_days=5,
-        min_train_trades=0,
-        min_validation_trades=0,
+        # ADR-0040：使用生产默认阈值（不再为绕过门禁设 0）
     )
     wf = WalkForwardBacktest(config=config)
     market_data, dates = _make_data(n=80)
@@ -104,7 +103,7 @@ def test_p0_3_initial_state_not_mutated():
 
     config = WalkForwardConfig(
         train_days=20, validation_days=5, step_days=5,
-        min_train_trades=0, min_validation_trades=0,
+        # ADR-0040：使用生产默认阈值，阈值生效另由 test_walkforward_p0_1_semantics 覆盖
     )
     wf = WalkForwardBacktest(config=config)
     market_data, dates = _make_data(n=80)

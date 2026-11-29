@@ -1,7 +1,7 @@
 # HANDOVER
 
 > 接手顺序：本文件 → `AGENTS.md`（AI 行为真源）→ `TODOS.md`（任务台账）。
-> 最近更新：2026-11-26 18:05。
+> 最近更新：2026-11-29 23:55（三条 P0 已实施 + 三份 ADR）。
 
 ## 当前状态
 
@@ -14,7 +14,7 @@
   `data/` 导出与本地备份
 - CI：GitHub Actions，`push` / `pull_request` / `workflow_dispatch`，三平台 × Python 3.12；
   最近 run `45799831564` 三平台全绿
-- 本地工作区：`D:/stock-scanner`，`master` 与 `origin/master` 同步，HEAD `423b4cb`
+- 本地工作区：`D:/stock-scanner`，`master` 与 `origin/master` 同步，HEAD 以 `git log -1` 为准
 
 ## 关键约定
 
@@ -26,6 +26,9 @@
 
 ## 下一步
 
+0. **三条 P0 已实施待提交**（2026-11-29，见 `docs/plans/2026-11-29-p0-fix-plan.md`）：
+   P0-3 推送交付（ADR-0038）、P0-2 资金流窗口契约（ADR-0039，推翻 ADR-0018 D2）、
+   P0-1 walk-forward 语义（ADR-0040）。全量门禁通过后按批次提交。
 1. fundflow 359 只上游缺口与 blocks 750 只陈旧项待核
 2. 保持公开仓 CI 全绿；新增提交继续走 push/PR 自动门禁
 2. 鉴权态回归已就绪：默认 CI 跑 fake CLI 解析路径；真实网络需

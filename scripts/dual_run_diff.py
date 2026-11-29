@@ -401,7 +401,7 @@ def _inject_shared_data(codes):
         """
         return synth_ohlcv(code, n=max(30, int(days or 30)))
 
-    fixed_fund_flow = {"main_net_ratio": 0.06, "net_inflow_5d": 1.2e8}
+    fixed_fund_flow = {"main_net_ratio": 0.06, "net_inflow_5d": 1.2e8, "net_inflow_1d": None, "flow_window": 5, "schema_version": 2}  # ADR-0039
     fixed_news = {
         "major_positive": False,
         "institutional_buy": False,

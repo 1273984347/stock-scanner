@@ -3,6 +3,7 @@ Walk-Forward Backtest + Factor Audit —— 推进式回测 + 因子时间戳审
 参考 cryptoquant-ai 的 walkForwardBacktest + backtestValidation 设计
 """
 import copy
+import inspect
 import numpy as np
 import pandas as pd
 from pathlib import Path
@@ -25,11 +26,54 @@ class ValidationStatus(str, Enum):
     - FRAGILE: 偏离度过大（过拟合嫌疑）
     - INSUFFICIENT_TRADES: 训练期交易数不足
     - NO_VALIDATION_TRADES: 验证期无成交
+    - INVALID_TRADES: ADR-0040 新增 —— trade schema/时序不合法（占位 trades、
+      同期收益、越界日期），不得混入 insufficient 统计
     """
     STABLE = "stable"
     FRAGILE = "fragile"
     INSUFFICIENT_TRADES = "insufficient_trades"
     NO_VALIDATION_TRADES = "no_validation_trades"
+    INVALID_TRADES = "invalid_trades"
+
+
+@dataclass(frozen=True)
+class Trade:
+    """ADR-0040：walk-forward 的最小合法交易契约。
+
+    五个关键字段缺一不可；signal_date <= entry_date < exit_date 必须成立。
+    占位 trades（如 `[{"pnl": 1}]`）因缺字段直接判 INVALID_TRADES。
+    """
+    symbol: str
+    signal_date: str
+    entry_date: str
+    exit_date: str
+    entry_price: float
+    exit_price: float
+    pnl: float
+
+    @classmethod
+    def from_dict(cls, raw: Any) -> Optional["Trade"]:
+        if not isinstance(raw, dict):
+            return None
+        needed = ("symbol", "signal_date", "entry_date", "exit_date",
+                  "entry_price", "exit_price", "pnl")
+        if any(raw.get(k) is None for k in needed):
+            return None
+        try:
+            return cls(
+                symbol=str(raw["symbol"]),
+                signal_date=str(raw["signal_date"]),
+                entry_date=str(raw["entry_date"]),
+                exit_date=str(raw["exit_date"]),
+                entry_price=float(raw["entry_price"]),
+                exit_price=float(raw["exit_price"]),
+                pnl=float(raw["pnl"]),
+            )
+        except (TypeError, ValueError):
+            return None
+
+    def is_chronological(self) -> bool:
+        return self.signal_date <= self.entry_date < self.exit_date
 
 
 class FactorAuditStatus(str, Enum):
@@ -108,6 +152,9 @@ class WalkForwardConfig:
     warmup_bars: int = 80
     min_train_trades: int = 5
     min_validation_trades: int = 3
+    # ADR-0040：训练段的前瞻收益窗口（信号在 train_end - horizon，
+    # 收益取其后 horizon 日；不设则训练 trades 恒越界=0，判定永远 insufficient）
+    forward_horizon: int = 5
     # P1-9 修复 (2026-06-08): 删除 risk_per_trade_pct 死配置
     # 原因: 字段声明但全代码无引用, 是 dead config
     # 替代: 仓位管理由 lib/position_size.RiskSizedPosition 独立负责
@@ -258,32 +305,72 @@ class WalkForwardBacktest:
                         f"窗口 {window.index} 因子 {factor_name} 审计未通过: {msg}"
                     )
 
+            def _call_strategy(fn, **call_kwargs):
+                """向后兼容：只传 fn 能接受的参数。
+
+                ADR-0040 新增 signal_offset，但外部 strategy_fn 可能没有 **kwargs
+                （既有测试/调用方就是这种签名）。用签名过滤而不是要求全部改签名。
+                """
+                try:
+                    params = inspect.signature(fn).parameters
+                except (TypeError, ValueError):
+                    return fn(**call_kwargs)
+                accepts_var_kw = any(p.kind == inspect.Parameter.VAR_KEYWORD
+                                     for p in params.values())
+                if accepts_var_kw:
+                    return fn(**call_kwargs)
+                filtered = {k: v for k, v in call_kwargs.items() if k in params}
+                return fn(**filtered)
+
             try:
-                train_result = strategy_fn(
+                train_result = _call_strategy(strategy_fn,
                     market_data=train_data,
                     factor_data=self._slice_factor_data(factor_data, dates, window.train_end),  # P0-1
                     dates=dates[window.train_start:window.train_end + 1],
                     symbols=symbols,
                     adaptive_state=copy.deepcopy(current_state),  # P0-3: train/val 各自 deepcopy
+                    # ADR-0040：训练段也留出前瞻窗口，否则 trade 恒越界=0
+                    signal_offset=-self.config.forward_horizon,
                 )
             except Exception as e:
                 logger.error(f"窗口 {window.index} 训练失败: {e}")
                 train_result = {}
 
             try:
-                val_result = strategy_fn(
+                # ADR-0040：信号固定在 validation_start-1（warmup 末端），
+                # 收益取验证段；signal_offset 相对 val_data 末端计算。
+                val_signal_offset = -(window.validation_end - window.validation_start + 1)
+                val_result = _call_strategy(strategy_fn,
                     market_data=val_data,
                     factor_data=self._slice_factor_data(factor_data, dates, window.validation_end),  # P0-1
                     dates=dates[window.warmup_start:window.validation_end + 1],
                     symbols=symbols,
                     adaptive_state=copy.deepcopy(current_state),  # P0-3: 隔离 train 阶段 mutation
+                    signal_offset=val_signal_offset,
                 )
             except Exception as e:
                 logger.error(f"窗口 {window.index} 验证失败: {e}")
                 val_result = {}
 
-            train_trades = train_result.get("trades", []) if isinstance(train_result, dict) else []
-            val_trades = val_result.get("trades", []) if isinstance(val_result, dict) else []
+            # ADR-0040：判定前先做 Trade schema/时序校验。
+            # 占位 trades（如 [{"pnl": 1}]）缺字段 ⇒ INVALID_TRADES，
+            # 不再被当作"交易数不足"而混入 insufficient 统计。
+            def _validate(raw_trades, label):
+                parsed = []
+                for raw in (raw_trades or []):
+                    t = Trade.from_dict(raw)
+                    if t is None or not t.is_chronological():
+                        logger.warning(
+                            f"窗口 {window.index} {label} 出现非法 trade（ADR-0040）: {raw}"
+                        )
+                        return None
+                    parsed.append(t)
+                return parsed
+
+            raw_train = train_result.get("trades", []) if isinstance(train_result, dict) else []
+            raw_val = val_result.get("trades", []) if isinstance(val_result, dict) else []
+            train_trades = _validate(raw_train, "train")
+            val_trades = _validate(raw_val, "validation")
 
             # P1-5 修复 (2026-06-08): 基于 train/val sharpe 偏离度自动判定 fragile
             train_metrics = self._extract_metrics(train_result)
@@ -291,12 +378,15 @@ class WalkForwardBacktest:
             train_sharpe = train_metrics.get("sharpe_ratio", 0)
             val_sharpe = val_metrics.get("sharpe_ratio", 0)
 
-            status = self._classify_status(
-                train_trades=len(train_trades),
-                validation_trades=len(val_trades),
-                train_sharpe=train_sharpe,
-                val_sharpe=val_sharpe,
-            )
+            if train_trades is None or val_trades is None:
+                status = ValidationStatus.INVALID_TRADES
+            else:
+                status = self._classify_status(
+                    train_trades=len(train_trades),
+                    validation_trades=len(val_trades),
+                    train_sharpe=train_sharpe,
+                    val_sharpe=val_sharpe,
+                )
 
             rounds.append(WalkForwardRound(
                 window_index=window.index,
@@ -401,8 +491,11 @@ class WalkForwardBacktest:
         """
         if train_trades < self.config.min_train_trades:
             return ValidationStatus.INSUFFICIENT_TRADES
-        if validation_trades <= 0:
-            return ValidationStatus.NO_VALIDATION_TRADES
+        # ADR-0040：min_validation_trades 不再死配置（原实现只判 <= 0）
+        if validation_trades < self.config.min_validation_trades:
+            if validation_trades <= 0:
+                return ValidationStatus.NO_VALIDATION_TRADES
+            return ValidationStatus.INSUFFICIENT_TRADES
 
         # 显式 fragile 优先
         if fragile is True:
@@ -580,6 +673,84 @@ class FactorAudit:
             return False, f"时间戳验证异常: {e}"
 
 
+def run_strategy_on_window(
+    market_data: Dict[str, pd.DataFrame],
+    symbols: Optional[List[str]] = None,
+    horizon: int = 5,
+    compute_signals_fn=None,
+    signal_offset: int = -1,
+) -> Dict:
+    """ADR-0040：CLI/API 共用的窗口 strategy_fn。
+
+    根因修复要点：
+    - **只用传入的 market_data**（不再二次取数、不再丢弃窗口）；
+    - 信号固定在每只股票窗口的**末日**（warmup 末端 / validation_start-1）；
+    - 收益用 `compute_forward_return` 从 signal_idx+1 开始的前瞻窗口，
+      尾部不足标 truncated，不产生 trade；
+    - 每笔 trade 是完整 Trade schema（含日期与价格），判定器可验时序。
+
+    `compute_signals_fn(df) -> {"combined": {"signal": ...}}`；缺省用 factors 的实现。
+    `signal_offset`：信号日相对窗口末端的偏移（默认 -1 = 末日）。walk-forward
+    调用时传 `-(validation_days + 1)`，让信号落在 validation_start - 1，
+    收益取验证段的前瞻窗口——这才是真正的样本外验证。
+    """
+    from lib.infra.forward_return import compute_forward_return
+
+    if compute_signals_fn is None:
+        from factors import compute_all_signals as compute_signals_fn  # noqa: N813
+
+    trades = []
+    total_return = 0.0
+    for sym in (symbols or list(market_data.keys())):
+        df = market_data.get(sym)
+        if df is None or len(df) < 60:
+            continue
+        signal_idx = len(df) - 1 + signal_offset
+        if signal_idx < 0 or signal_idx >= len(df):
+            logger.debug(f"[walkforward] {sym} 信号索引越界，跳过 trade")
+            continue
+        # ADR-0040：信号只能读 signal_idx 及之前的数据（防未来函数）；
+        # 收益用完整 df 的前瞻窗口，两者数据可见性分级。
+        signal_frame = df.iloc[:signal_idx + 1]
+        try:
+            result = compute_signals_fn(signal_frame)
+        except Exception as exc:
+            logger.debug(f"[walkforward] 信号计算失败 {sym}: {exc}")
+            continue
+        if not result or result.get("combined", {}).get("signal") != "bullish":
+            continue
+        date_col = "trade_date" if "trade_date" in df.columns else (
+            "date" if "date" in df.columns else None)
+        if date_col is None or "close" not in df.columns:
+            continue
+        signal_date = str(df[date_col].iloc[signal_idx])
+        closes = df["close"].tolist()
+        fr = compute_forward_return(closes, signal_idx, horizon)
+        if not fr.valid:
+            logger.debug(f"[walkforward] {sym} 前瞻窗口越界，跳过 trade")
+            continue
+        exit_date = str(df[date_col].iloc[fr.exit_idx])
+        entry_date = str(df[date_col].iloc[fr.entry_idx])
+        pnl = fr.value
+        trades.append({
+            "symbol": str(sym),
+            "signal_date": signal_date,
+            "entry_date": entry_date,
+            "exit_date": exit_date,
+            "entry_price": float(closes[fr.entry_idx]),
+            "exit_price": float(closes[fr.exit_idx]),
+            "pnl": float(pnl),
+        })
+        total_return += pnl
+
+    return {
+        "trades": trades,
+        "total_return": total_return,
+        "total_trades": len(trades),
+        "sharpe_ratio": 0.0,
+    }
+
+
 def summarize_rounds(rounds: List[WalkForwardRound]) -> Dict:
     """汇总推进式回测结果"""
     if not rounds:
@@ -589,6 +760,9 @@ def summarize_rounds(rounds: List[WalkForwardRound]) -> Dict:
             "stable_rounds": 0,
             "fragile_rounds": 0,
             "insufficient_rounds": 0,
+            # ADR-0040 D7：与正常分支保持同构，避免消费方 KeyError
+            "no_validation_rounds": 0,
+            "invalid_rounds": 0,
             "median_return": 0,
             "worst_return": 0,
             "median_sharpe": 0,
@@ -618,6 +792,9 @@ def summarize_rounds(rounds: List[WalkForwardRound]) -> Dict:
         "stable_rounds": sum(1 for r in rounds if r.validation_status == ValidationStatus.STABLE),
         "fragile_rounds": sum(1 for r in rounds if r.validation_status == ValidationStatus.FRAGILE),
         "insufficient_rounds": sum(1 for r in rounds if r.validation_status == ValidationStatus.INSUFFICIENT_TRADES),
+        # ADR-0040 D7：补齐可观测性——此前另两种状态在 summary 里不可见
+        "no_validation_rounds": sum(1 for r in rounds if r.validation_status == ValidationStatus.NO_VALIDATION_TRADES),
+        "invalid_rounds": sum(1 for r in rounds if r.validation_status == ValidationStatus.INVALID_TRADES),
         "median_return": _median(returns),
         "worst_return": min(returns) if returns else 0,
         "median_sharpe": _median(sharpes),
@@ -769,7 +946,8 @@ class ModuleContributionAnalyzer:
 
 # ========== Walk-forward 结果持久化 ==========
 
-def save_walkforward_results(strategy_name: str, summary: Dict, rounds_count: int) -> Path:
+def save_walkforward_results(strategy_name: str, summary: Dict, rounds_count: int,
+                            rounds: Optional[List["WalkForwardRound"]] = None) -> Path:
     """保存 walk-forward 结果到 cache 目录
 
     Args:
@@ -804,13 +982,26 @@ def save_walkforward_results(strategy_name: str, summary: Dict, rounds_count: in
     filepath = cache_dir / filename
 
     data = {
+        # ADR-0040 D7：新结果带 schema_version + rounds 明细，判定依据可审计
+        "schema_version": 1,
         "strategy_name": strategy_name,
         "saved_at": datetime.now().isoformat(),
         "rounds": rounds_count,
         "summary": summary,
     }
+    if rounds is not None:
+        data["rounds_detail"] = [
+            {
+                "window": r.window_index,
+                "status": getattr(r.validation_status, "value", str(r.validation_status)),
+                "train_trades": (r.train_metrics or {}).get("total_trades", 0),
+                "validation_trades": (r.validation_metrics or {}).get("total_trades", 0),
+                "validation_return": (r.validation_metrics or {}).get("total_return", 0),
+            }
+            for r in rounds
+        ]
     with open(filepath, "w", encoding="utf-8") as f:
-        json.dump(data, f, ensure_ascii=False, indent=2)
+        json.dump(data, f, ensure_ascii=False, indent=2, default=str)
 
     logger.info(f"Walk-forward 结果已保存: {filepath}")
     return filepath

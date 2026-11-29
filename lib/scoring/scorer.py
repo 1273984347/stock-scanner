@@ -70,17 +70,21 @@ def score_fundamental(pe: float = None, roe: float = None,
 
 
 def score_capital_flow(main_net_ratio: float = 0,
-                       net_inflow_5d: float = 0,
+                       net_inflow_5d: float = None,
                        northbound_increase: bool = False,
                        super_large_net_inflow: bool = False,
-                       turnover_rate: float = 0) -> float:
+                       turnover_rate: float = 0,
+                       net_inflow_1d: float = None) -> float:
     """资金面评分（0-10 分，权重 35%）
 
     - 主力净流入比 > 10% → +4, 5-10% → +3, 0-5% → +2, -5%-0% → +1
-    - 5 日净流入 > 1 亿 → +2
+    - 5 日净流入 > 1 亿 → +2（ADR-0039：仅真实 5 日窗口；1 日值不加此分）
     - 北向增加 → +2
     - 超大单净流入 → +1
     - 换手率 3-8% → +1
+
+    ADR-0039：net_inflow_1d 是当日净额，**不得**触发 5 日阈值；
+    net_inflow_5d=None 表示该维数据缺失，跳过子项（不按 0 分惩罚）。
     """
     score = 0.0
     if main_net_ratio > 0.10:
@@ -92,7 +96,8 @@ def score_capital_flow(main_net_ratio: float = 0,
     elif main_net_ratio > -0.05:
         score += 1.0
 
-    if net_inflow_5d > 1e8:
+    # ADR-0039：只有真实 5 日累计才允许触发 5 日阈值；1 日值不冒充。
+    if net_inflow_5d is not None and net_inflow_5d > 1e8:
         score += 2.0
     if northbound_increase:
         score += 2.0

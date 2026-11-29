@@ -310,31 +310,13 @@ class MLDataPipeline:
     # ========== 单个股票处理 ==========
 
     def _compute_forward_returns(self, close: np.ndarray) -> dict:
-        """计算多周期前视收益率
+        """计算多周期前视收益率（ADR-0040：委托给唯一口径真源）。
 
-        P0-1 修复（2026-06-05）：窗口统一为 [i+1, i+offset+1]，与 bench 对齐。
-        - 修复前: arr[i] = (close[i + offset] / close[i]) - 1 → 5d 窗口 [i, i+offset]
-        - 修复后: arr[i] = (close[i + offset + 1] / close[i + 1]) - 1 → 5d 窗口 [i+1, i+offset+1]
-
-        Parameters
-        ----------
-        close : np.ndarray
-            收盘价数组（按时间升序）
-
-        Returns
-        -------
-        dict[str, np.ndarray]
-            fwd_5d / fwd_10d / fwd_20d -> 各位置的前视收益
+        窗口语义 [i+1, i+offset+1] 与历史实现完全一致；实现下沉到
+        `lib.strategy.forward_return`，避免 ML 与 walk-forward 各写一份。
         """
-        n = len(close)
-        out = {}
-        for label, offset in [("fwd_5d", 5), ("fwd_10d", 10), ("fwd_20d", 20)]:
-            arr = np.full(n, np.nan)
-            for i in range(n - offset - 1):
-                # P0-1 修复：起点 i+1，终点 i+offset+1（与 bench pct_change(N).shift(-N) 对齐）
-                arr[i] = (close[i + offset + 1] / close[i + 1]) - 1.0
-            out[label] = arr
-        return out
+        from lib.infra.forward_return import compute_forward_returns_array
+        return compute_forward_returns_array(close, (5, 10, 20))
 
     def _process_single_stock(
         self, code: str

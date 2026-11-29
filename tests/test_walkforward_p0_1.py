@@ -47,7 +47,7 @@ def test_p0_1_factor_data_sliced_per_window_no_future_data():
 
     config = WalkForwardConfig(
         train_days=20, validation_days=5, step_days=5,
-        min_train_trades=0, min_validation_trades=0,
+        # ADR-0040：使用生产默认阈值，阈值生效另由 test_walkforward_p0_1_semantics 覆盖
     )
     wf = WalkForwardBacktest(config=config)
 
@@ -108,7 +108,7 @@ def test_p0_1_factor_data_indexed_by_datetime():
 
     config = WalkForwardConfig(
         train_days=20, validation_days=5, step_days=5,
-        min_train_trades=0, min_validation_trades=0,
+        # ADR-0040：使用生产默认阈值，阈值生效另由 test_walkforward_p0_1_semantics 覆盖
     )
     wf = WalkForwardBacktest(config=config)
 

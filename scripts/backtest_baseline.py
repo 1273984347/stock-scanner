@@ -162,6 +162,31 @@ def _canonical(value, tol: float = TOLERANCE):
     return str(value)
 
 
+def _wf_trade_contract(raw: dict) -> dict:
+    """ADR-0040：walk-forward 语义契约指纹。
+
+    检测 rounds 的判定状态分布与占位 trades 痕迹；不依赖 np.float64 的 repr
+    逐字节比对，只回答"验证管道是否还在用假 trades / 非法状态"。
+    """
+    rounds = raw.get("rounds") or []
+    summary = raw.get("summary") or {}
+    statuses = {}
+    for r in rounds:
+        st = getattr(getattr(r, "validation_status", None), "value", None)
+        if st is None and isinstance(r, dict):
+            st = str(r.get("validation_status", "unknown"))
+        statuses[st] = statuses.get(st, 0) + 1
+    repr_text = repr(rounds)
+    return {
+        "schema_version": 1,
+        "status_counts": dict(sorted(statuses.items(), key=lambda kv: str(kv[0]))),
+        "placeholder_trade_found": "'pnl': 1" in repr_text or '"pnl": 1' in repr_text,
+        "invalid_trades_found": statuses.get("invalid_trades", 0) > 0,
+        "insufficient_rounds": int(summary.get("insufficient_rounds", 0) or 0),
+        "rounds_count": int(summary.get("rounds", 0) or 0),
+    }
+
+
 def _fingerprint_metrics(metrics: dict) -> dict:
     """从 metrics 里挑出**口径敏感**的标量指标做指纹。
 
@@ -459,6 +484,8 @@ def _run_unified_modes():
                             "summary": _canonical(raw.get("summary")),
                             "rounds_count": len(raw.get("rounds") or []),
                             "rounds": _canonical(raw.get("rounds")),
+                            # ADR-0040：语义契约指纹（先于数值比对）
+                            "trade_contract": _wf_trade_contract(raw),
                         }
                         if mode == "walk_forward" and isinstance(raw, dict)
                         else (
@@ -567,6 +594,26 @@ def check(base: dict, cur: dict) -> int:
             print(f"[FAIL] chain {name}: current run failed: {c.get('error')}")
             ok = False
             continue
+        # ADR-0040：walk_forward 语义断言先于数值比对。
+        # 只禁"假 trades / 非法状态"，不强制 stable>0——真实样本不足时
+        # insufficient 是正确结论，不得靠降阈值修绿。
+        if name == "unified_modes":
+            # data 直接是 {mode_name: {...}}（无 modes 中间层）
+            cur_modes = c.get("data") or {}
+            wf = cur_modes.get("walk_forward", {})
+            contract = (((wf.get("data") or {}).get("extra") or {})
+                        .get("trade_contract"))
+            if contract is not None:
+                if contract.get("schema_version") != 1:
+                    print("[FAIL] walk_forward: trade_contract schema_version != 1")
+                    ok = False
+                if contract.get("placeholder_trade_found"):
+                    print("[FAIL] walk_forward: 占位 trades 仍在（ADR-0040 禁止）")
+                    ok = False
+                if contract.get("invalid_trades_found"):
+                    print("[FAIL] walk_forward: 出现 INVALID_TRADES（trade schema/时序非法）")
+                    ok = False
+
         diffs = _diff(b.get("data"), c.get("data"), name)
         if diffs:
             print(f"[FAIL] chain {name}: {len(diffs)} field(s) differ")

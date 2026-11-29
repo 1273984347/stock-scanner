@@ -25,7 +25,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-PINNED_FUND_FLOW = {"main_net_ratio": 0.06, "net_inflow_5d": 1.2e8}
+PINNED_FUND_FLOW = {"main_net_ratio": 0.06, "net_inflow_5d": 1.2e8, "net_inflow_1d": None, "flow_window": 5, "schema_version": 2}  # ADR-0039：增键不改 5d 值
 
 
 def _load(module_name: str, rel_path: str):

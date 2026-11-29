@@ -92,7 +92,10 @@ def test_sync_fundflow_batch_first_and_zero_is_success(isolated_store, monkeypat
                         lambda: {"600519": {"main_net_ratio": 0.03,
                                             "net_inflow_5d": 1.2e8},
                                  "000001": {"main_net_ratio": 0.0,
-                                            "net_inflow_5d": 0.0}})
+                                            "net_inflow_1d": 0.0,
+                                            "net_inflow_5d": None,
+                                            "flow_window": 1,
+                                            "schema_version": 2}})
 
     def fake_perstock(code):
         batch_seen.append("called")
@@ -108,8 +111,12 @@ def test_sync_fundflow_batch_first_and_zero_is_success(isolated_store, monkeypat
     assert fail == 1
     assert perstock_seen == ["300750"], "批量命中的码不得再逐股拉取"
     assert isolated_store.read_json("fundflow", "600519")["main_net_ratio"] == 0.03
-    assert isolated_store.read_json("fundflow", "000001") == {
-        "main_net_ratio": 0.0, "net_inflow_5d": 0.0}
+    # ADR-0039：批量层零值仍算成功，但落仓写 1d 键，不冒充 5d
+    stored = isolated_store.read_json("fundflow", "000001")
+    assert stored["main_net_ratio"] == 0.0
+    assert stored["net_inflow_1d"] == 0.0
+    assert stored["net_inflow_5d"] is None
+    assert stored["schema_version"] == 2
     assert isolated_store.read_json("fundflow", "300750") is None
 
 

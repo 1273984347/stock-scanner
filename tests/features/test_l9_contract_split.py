@@ -52,9 +52,10 @@ def test_migration_evidence_is_a_frozen_subset(l9, offload):
     migrated = {m[0] for m in l9.MIGRATIONS}
     assert len(migrated) == 37                       # 历史证据数量冻结
     diverged = set(l9.MIGRATION_DIVERGENCES)
-    assert len(diverged) == 5                        # 3 既有 + 2 个 P2-10 新增
+    # 3 既有 + 2 个 P2-10 + walkforward（ADR-0040，同期收益→前瞻收益）
+    assert len(diverged) == 6
     assert {"notifications", "strategy_recommend", "export_config"} <= diverged
-    assert {"export_trades", "export_trades_excel"} <= diverged
+    assert {"export_trades", "export_trades_excel", "walkforward"} <= diverged
     assert migrated <= set(offload.OFFLOAD_CONSUMERS)
 
 

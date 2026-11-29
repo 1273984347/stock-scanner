@@ -1210,24 +1210,36 @@
        "summary": {
         "fragile_rounds": 0,
         "insufficient_rounds": 5,
+        "invalid_rounds": 0,
         "median_profit_factor": 0,
-        "median_return": 0.014093172000000001,
-        "median_sharpe": 0,
+        "median_return": 0.0,
+        "median_sharpe": 0.0,
         "median_win_rate": 0,
+        "no_validation_rounds": 0,
         "rounds": 5,
         "stable_rounds": 0,
         "total_trades": 3,
         "worst_drawdown": 0,
-        "worst_return": 0.0
+        "worst_return": -0.014252777000000001
        },
        "rounds_count": 5,
        "rounds": [
-        "WalkForwardRound(window_index=0, strategy=('factor_strategy',), symbol='', validation_status=<ValidationStatus.INSUFFICIENT_TRADES: 'insufficient_trades'>, train_metrics={'total_return': np.float64(0.028678474114441244), 'max_drawdown': 0, 'sharpe_ratio': 0, 'win_rate': 0, 'profit_factor': 0, 'total_trades': 1, 'expectancy': 0}, validation_metrics={'total_return': 0.0, 'max_drawdown': 0, 'sharpe_ratio': 0, 'win_rate': 0, 'profit_factor': 0, 'total_trades': 0, 'expectancy': 0}, perturbation={}, diagnostics={'no_entry_reasons': {}, 'stop_loss_count': 0, 'take_profit_count': 0, 'opposite_signal_count': 0, 'end_exit_count': 0, 'total_fees': 0})",
-        "WalkForwardRound(window_index=1, strategy=('factor_strategy',), symbol='', validation_status=<ValidationStatus.INSUFFICIENT_TRADES: 'insufficient_trades'>, train_metrics={'total_return': 0.0, 'max_drawdown': 0, 'sharpe_ratio': 0, 'win_rate': 0, 'profit_factor': 0, 'total_trades': 0, 'expectancy': 0}, validation_metrics={'total_return': np.float64(0.03470475062897749), 'max_drawdown': 0, 'sharpe_ratio': 0, 'win_rate': 0, 'profit_factor': 0, 'total_trades': 1, 'expectancy': 0}, perturbation={}, diagnostics={'no_entry_reasons': {}, 'stop_loss_count': 0, 'take_profit_count': 0, 'opposite_signal_count': 0, 'end_exit_count': 0, 'total_fees': 0})",
-        "WalkForwardRound(window_index=2, strategy=('factor_strategy',), symbol='', validation_status=<ValidationStatus.INSUFFICIENT_TRADES: 'insufficient_trades'>, train_metrics={'total_return': np.float64(0.03470475062897749), 'max_drawdown': 0, 'sharpe_ratio': 0, 'win_rate': 0, 'profit_factor': 0, 'total_trades': 1, 'expectancy': 0}, validation_metrics={'total_return': np.float64(0.014093171522845616), 'max_drawdown': 0, 'sharpe_ratio': 0, 'win_rate': 0, 'profit_factor': 0, 'total_trades': 1, 'expectancy': 0}, perturbation={}, diagnostics={'no_entry_reasons': {}, 'stop_loss_count': 0, 'take_profit_count': 0, 'opposite_signal_count': 0, 'end_exit_count': 0, 'total_fees': 0})",
-        "WalkForwardRound(window_index=3, strategy=('factor_strategy',), symbol='', validation_status=<ValidationStatus.INSUFFICIENT_TRADES: 'insufficient_trades'>, train_metrics={'total_return': np.float64(0.014093171522845616), 'max_drawdown': 0, 'sharpe_ratio': 0, 'win_rate': 0, 'profit_factor': 0, 'total_trades': 1, 'expectancy': 0}, validation_metrics={'total_return': np.float64(0.03196909927679137), 'max_drawdown': 0, 'sharpe_ratio': 0, 'win_rate': 0, 'profit_factor': 0, 'total_trades': 1, 'expectancy': 0}, perturbation={}, diagnostics={'no_entry_reasons': {}, 'stop_loss_count': 0, 'take_profit_count': 0, 'opposite_signal_count': 0, 'end_exit_count': 0, 'total_fees': 0})",
-        "WalkForwardRound(window_index=4, strategy=('factor_strategy',), symbol='', validation_status=<ValidationStatus.INSUFFICIENT_TRADES: 'insufficient_trades'>, train_metrics={'total_return': np.float64(0.07026416525138801), 'max_drawdown': 0, 'sharpe_ratio': 0, 'win_rate': 0, 'profit_factor': 0, 'total_trades': 2, 'expectancy': 0}, validation_metrics={'total_return': 0.0, 'max_drawdown': 0, 'sharpe_ratio': 0, 'win_rate': 0, 'profit_factor': 0, 'total_trades': 0, 'expectancy': 0}, perturbation={}, diagnostics={'no_entry_reasons': {}, 'stop_loss_count': 0, 'take_profit_count': 0, 'opposite_signal_count': 0, 'end_exit_count': 0, 'total_fees': 0})"
-       ]
+        "WalkForwardRound(window_index=0, strategy=('factor_strategy',), symbol='', validation_status=<ValidationStatus.INSUFFICIENT_TRADES: 'insufficient_trades'>, train_metrics={'total_return': 0.0, 'max_drawdown': 0, 'sharpe_ratio': 0.0, 'win_rate': 0, 'profit_factor': 0, 'total_trades': 0, 'expectancy': 0}, validation_metrics={'total_return': 0.0, 'max_drawdown': 0, 'sharpe_ratio': 0.0, 'win_rate': 0, 'profit_factor': 0, 'total_trades': 0, 'expectancy': 0}, perturbation={}, diagnostics={'no_entry_reasons': {}, 'stop_loss_count': 0, 'take_profit_count': 0, 'opposite_signal_count': 0, 'end_exit_count': 0, 'total_fees': 0})",
+        "WalkForwardRound(window_index=1, strategy=('factor_strategy',), symbol='', validation_status=<ValidationStatus.INSUFFICIENT_TRADES: 'insufficient_trades'>, train_metrics={'total_return': 0.0, 'max_drawdown': 0, 'sharpe_ratio': 0.0, 'win_rate': 0, 'profit_factor': 0, 'total_trades': 0, 'expectancy': 0}, validation_metrics={'total_return': 0.0014818473697209011, 'max_drawdown': 0, 'sharpe_ratio': 0.0, 'win_rate': 0, 'profit_factor': 0, 'total_trades': 1, 'expectancy': 0}, perturbation={}, diagnostics={'no_entry_reasons': {}, 'stop_loss_count': 0, 'take_profit_count': 0, 'opposite_signal_count': 0, 'end_exit_count': 0, 'total_fees': 0})",
+        "WalkForwardRound(window_index=2, strategy=('factor_strategy',), symbol='', validation_status=<ValidationStatus.INSUFFICIENT_TRADES: 'insufficient_trades'>, train_metrics={'total_return': 0.0, 'max_drawdown': 0, 'sharpe_ratio': 0.0, 'win_rate': 0, 'profit_factor': 0, 'total_trades': 0, 'expectancy': 0}, validation_metrics={'total_return': -0.014252777195556399, 'max_drawdown': 0, 'sharpe_ratio': 0.0, 'win_rate': 0, 'profit_factor': 0, 'total_trades': 1, 'expectancy': 0}, perturbation={}, diagnostics={'no_entry_reasons': {}, 'stop_loss_count': 0, 'take_profit_count': 0, 'opposite_signal_count': 0, 'end_exit_count': 0, 'total_fees': 0})",
+        "WalkForwardRound(window_index=3, strategy=('factor_strategy',), symbol='', validation_status=<ValidationStatus.INSUFFICIENT_TRADES: 'insufficient_trades'>, train_metrics={'total_return': 0.0, 'max_drawdown': 0, 'sharpe_ratio': 0.0, 'win_rate': 0, 'profit_factor': 0, 'total_trades': 0, 'expectancy': 0}, validation_metrics={'total_return': 0.0, 'max_drawdown': 0, 'sharpe_ratio': 0.0, 'win_rate': 0, 'profit_factor': 0, 'total_trades': 0, 'expectancy': 0}, perturbation={}, diagnostics={'no_entry_reasons': {}, 'stop_loss_count': 0, 'take_profit_count': 0, 'opposite_signal_count': 0, 'end_exit_count': 0, 'total_fees': 0})",
+        "WalkForwardRound(window_index=4, strategy=('factor_strategy',), symbol='', validation_status=<ValidationStatus.INSUFFICIENT_TRADES: 'insufficient_trades'>, train_metrics={'total_return': 0.0, 'max_drawdown': 0, 'sharpe_ratio': 0.0, 'win_rate': 0, 'profit_factor': 0, 'total_trades': 0, 'expectancy': 0}, validation_metrics={'total_return': 0.038734803431398346, 'max_drawdown': 0, 'sharpe_ratio': 0.0, 'win_rate': 0, 'profit_factor': 0, 'total_trades': 1, 'expectancy': 0}, perturbation={}, diagnostics={'no_entry_reasons': {}, 'stop_loss_count': 0, 'take_profit_count': 0, 'opposite_signal_count': 0, 'end_exit_count': 0, 'total_fees': 0})"
+       ],
+       "trade_contract": {
+        "schema_version": 1,
+        "status_counts": {
+         "insufficient_trades": 5
+        },
+        "placeholder_trade_found": false,
+        "invalid_trades_found": false,
+        "insufficient_rounds": 5,
+        "rounds_count": 5
+       }
       },
       "raw_top_level_scalars": {}
      }
