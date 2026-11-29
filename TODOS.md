@@ -14,6 +14,20 @@
 - [ ] 公开/内部文档边界复盘：评估 `docs/adr`、`docs/plans` 中可逐步公开的部分
 - [ ] 复核继承 backlog（见下节），删除过时项后再排期
 
+## 已完成（2026-11-29）
+
+- [x] **对抗性审查 P0-1 风控显示反转**：新增前端门控契约 `static/js/contracts/macro_gate.js`，
+      `metrics.js` / `risk.js` / `apple_deck.js` / 预览页统一接入；`0` 保留为 0%，未知状态不再显示风控通过；
+      AST 判据 `tests/test_macro_gate_display_contract.py` 锁定前后端枚举一致。
+- [x] **对抗性审查 P0-2 端到端验证为空**：`tests/test_e2e.py` 去除 `skipif(True)` 并改为 6 条离线可跑用例；
+      Playwright 断言同步当前 DOM，新增 `mockApi.ts` + `npm run test:e2e` + CI 独立 `e2e` job；实测 13/13 通过。
+- [x] **侧栏选择器漂移连带修复**：`Sidebar.js` / `main.js` / `shortcuts.js` 由 `.nav-item` 统一为 `.sb-item`，
+      补齐 `tests/test_sidebar_selector_contract.py`（e2e 首次接入时抓到面板点击失效）。
+- [x] **P1/P2 收口**：AGENTS.md 的 CI/L1/ci_sim 事实同步；spark 标注「走势示意」、hero 日期改用数据时间戳；
+      删除 `_loadWatch()` 重复全量扫描调用；踩坑集追加 P-148～P-150。
+- [x] **前端设计稿入库（2026-11-29）**：`docs/preview/` 8 个设计稿 + README 索引共 9 文件提交；
+      README 已去本地绝对路径与失效引用（`scripts/ui/build_e.mjs`）。
+
 ## 已完成（2026-11-27）
 
 - [x] **manifest 一眼看新鲜度**：新增 `record_refresh`，blocks 批次结束写

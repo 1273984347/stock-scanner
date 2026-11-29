@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>盘后日报</title>
+<style>/* 共享：token（纯黑白灰 + 涨跌双色）+ 基础控件 */
+:root {
+  --bg:#0b0d10; --surface:#111418; --surface2:#171b20; --panel:#0f1215; --hover:#1b2026;
+  --rule:#23282f; --rule2:#39414b; --ink:#dfe4ea; --ink2:#8b95a1; --ink3:#5a636e;
+  --up:#ff4d4f; --down:#26a69a; --accent:#dfe4ea; --accent-ink:#0b0d10; --glow:rgba(223,228,234,.08);
+  --sans:-apple-system,BlinkMacSystemFont,'Segoe UI','Microsoft YaHei','PingFang SC',sans-serif;
+  --serif:Georgia,'Times New Roman','Songti SC','STSong',serif;
+  --mono:ui-monospace,'Cascadia Code','Cascadia Mono',Consolas,'SF Mono',Menlo,monospace;
+}
+[data-theme='light'] {
+  --bg:#f6f7f8; --surface:#eceef0; --surface2:#e2e5e8; --panel:#ffffff; --hover:#e8ebee;
+  --rule:#d3d7db; --rule2:#9aa2ab; --ink:#14171a; --ink2:#59616a; --ink3:#8a929b;
+  --up:#c62828; --down:#00796b; --accent:#14171a; --accent-ink:#ffffff; --glow:rgba(20,23,26,.07);
+}
+[data-color-scheme='international'] { --up:#26a69a; --down:#ff4d4f; }
+[data-theme='light'][data-color-scheme='international'] { --up:#00796b; --down:#c62828; }
+* { box-sizing:border-box; margin:0; padding:0; }
+body { background:var(--bg); color:var(--ink); font-family:var(--sans); font-size:12px; line-height:1.45; height:100vh; overflow:hidden; -webkit-font-smoothing:antialiased; }
+.mono { font-family:var(--mono); font-variant-numeric:tabular-nums; }
+.up { color:var(--up); } .down { color:var(--down); }
+.btn { height:22px; padding:0 8px; border:1px solid var(--rule); background:transparent; color:var(--ink2);
+  cursor:pointer; font-family:var(--sans); font-size:11px; display:inline-flex; align-items:center; gap:5px; }
+.btn:hover { border-color:var(--accent); color:var(--ink); }
+.btn.on { background:var(--accent); color:var(--accent-ink); border-color:var(--accent); }
+.btn svg { width:12px; height:12px; stroke:currentColor; fill:none; stroke-width:1.4; }
+.top { height:44px; display:flex; align-items:center; gap:14px; padding:0 14px;
+  background:var(--surface); border-bottom:1px solid var(--rule); }
+.mark b { font-size:13px; letter-spacing:1.4px; text-transform:uppercase; }
+.mark span { font-size:10px; color:var(--ink3); letter-spacing:.6px; margin-left:8px; }
+.sp { flex:1; }/* 变体 B · 盘后日报 —— 章节化叙事，衬线标题，滚动阅读 */
+.page { height:calc(100vh - 44px); overflow-y:auto; }
+.masthead { max-width:1080px; margin:0 auto; padding:34px 40px 0; }
+.masthead h1 { font-family:var(--serif); font-size:30px; font-weight:400; letter-spacing:.4px; line-height:1.2; }
+.masthead .kicker { font-size:10px; letter-spacing:2px; color:var(--ink3); text-transform:uppercase; margin-bottom:10px; }
+.masthead .standfirst { font-family:var(--serif); font-size:15px; color:var(--ink2); margin-top:12px; max-width:660px; line-height:1.6; }
+.verdict { display:inline-flex; align-items:center; gap:8px; margin-top:16px; padding:5px 12px;
+  border:1px solid var(--accent); font-size:12px; letter-spacing:.6px; }
+.stats { display:flex; margin-top:26px; border-top:1px solid var(--ink); border-bottom:1px solid var(--rule); }
+.stat { flex:1; padding:12px 16px; border-right:1px solid var(--rule); }
+.stat:last-child { border-right:none; }
+.stat .k { font-size:9px; letter-spacing:1.2px; color:var(--ink3); text-transform:uppercase; }
+.stat .v { font-family:var(--mono); font-size:22px; font-weight:700; margin-top:3px; }
+.stat .s { font-size:10px; color:var(--ink3); margin-top:2px; }
+.cols { max-width:1080px; margin:0 auto; padding:0 40px 60px; display:grid; grid-template-columns:180px 1fr; gap:44px; }
+.toc { position:sticky; top:24px; align-self:start; }
+.toc a { display:block; padding:5px 0 5px 10px; font-size:11px; color:var(--ink3); text-decoration:none; border-left:2px solid transparent; }
+.toc a:hover { color:var(--ink); }
+.toc a.on { color:var(--ink); border-left-color:var(--accent); }
+.toc .t { font-size:9px; letter-spacing:1.4px; color:var(--ink3); text-transform:uppercase; margin-bottom:10px; }
+.sec { margin-bottom:38px; }
+.sec h2 { font-family:var(--serif); font-size:19px; font-weight:400; margin-bottom:4px; }
+.sec h2 small { font-family:var(--sans); font-size:9px; letter-spacing:1.4px; color:var(--ink3); text-transform:uppercase; margin-left:10px; }
+.sec p { font-family:var(--serif); font-size:14px; color:var(--ink2); line-height:1.75; margin:10px 0 14px; max-width:640px; }
+.sec table { width:100%; border-collapse:collapse; margin-top:8px; }
+.sec th { text-align:left; padding:7px 10px; font-size:9px; letter-spacing:1.1px; color:var(--ink3);
+  text-transform:uppercase; font-weight:500; border-bottom:1px solid var(--ink); }
+.sec td { padding:6px 10px; border-bottom:1px solid var(--rule); font-family:var(--mono); font-size:11px; }
+.sec td.n { font-family:var(--sans); font-size:12px; }
+.sec th.r, .sec td.r { text-align:right; }
+.foot2 { max-width:1080px; margin:0 auto; padding:16px 40px 40px; border-top:1px solid var(--rule);
+  display:flex; gap:20px; font-size:10px; color:var(--ink3); font-family:var(--mono); }</style>
+</head>
+<body>
+<header class="top">
+  <div class="mark"><b>QUANT A-SHARE</b><span>盘后日报</span></div>
+  <div class="top-spacer"></div>
+  <button class="btn" id="themeBtn">主题</button>
+  <button class="btn" id="csBtn">红涨绿跌</button>
+</header>
+<div class="page">
+  <div class="masthead">
+    <div class="kicker">盘后复盘日报 · 第 1 期</div>
+    <h1>今日可以开仓，但只买强势题材</h1>
+    <div class="standfirst">情绪指标回升至 0.94，宏观门控连续第三日放行。风险敞口 65%，集中度偏高：机械设备单一行业已达 9.5%，超过 8% 的风控阈值。建议保留半仓弹药，等待量能二次确认。</div>
+    <div class="verdict">开仓许可 · ALLOW_FULL</div>
+    <div class="stats">
+      <div class="stat"><div class="k">市场情绪</div><div class="v">0.94</div><div class="s">阈值 0.60</div></div>
+      <div class="stat"><div class="k">建议仓位</div><div class="v">64%</div><div class="s">乘数 100%</div></div>
+      <div class="stat"><div class="k">组合夏普</div><div class="v">0.06</div><div class="s">目标 1.0</div></div>
+      <div class="stat"><div class="k">候选股</div><div class="v">30</div><div class="s">5 条策略</div></div>
+      <div class="stat"><div class="k">持仓</div><div class="v">16</div><div class="s">风险敞口 65%</div></div>
+      <div class="stat"><div class="k">信号准确率</div><div class="v">92%</div><div class="s">近 30 日</div></div>
+    </div>
+  </div>
+  <div class="cols">
+    <nav class="toc" id="toc"></nav>
+    <div id="secs"></div>
+  </div>
+  <div class="foot2"><span>Quant A-Share · 盘后复盘信号台</span><span>数据源 TDX</span><span>生成于 2026-11-28 14:02</span></div>
+</div><script>var SECS = [
+  { id:'m', t:'市场许可', en:'Market', p:'情绪 0.94 高于 0.60 阈值，门控连续第三日放行。策略池里 5 条有 4 条给出买入建议，仅多因子策略因样本不足未触发。风险侧有一条高等级预警：机械设备行业暴露 9.5%，已越过 8% 的集中度上限。',
+    head:['日期','情绪','门控','仓位'], rows:[['11-28','0.94','通过','64%'],['11-27','0.91','通过','64%'],['11-26','0.88','通过','58%'],['11-25','0.72','减仓','40%']] },
+  { id:'p', t:'候选清单', en:'Picks', p:'热门板块与涨停复盘两条策略给出 18 只候选，重叠标的 3 只。评分前列集中在电子与计算机，行业分布偏散，符合分散约束。',
+    head:['代码','名称','行业','评分','涨跌'], rows:[['603960','克来机电','机械设备','78.5','+3.21'],['000021','深科技','电子','76.2','-1.04'],['002261','拓维信息','计算机','74.8','+2.87'],['603039','全筑股份','建筑装饰','72.1','+1.15'],['002651','利君股份','国防军工','70.6','-0.42']] },
+  { id:'h', t:'当前持仓', en:'Holdings', p:'16 只持仓合计敞口 65%，现金 35%。贵州茅台与宁德时代贡献了主要浮盈，机械设备板块的回撤贡献集中在深科技。',
+    head:['代码','名称','仓位','现价','涨跌'], rows:[['600519','贵州茅台','12.5%','1682.50','+1.24'],['300750','宁德时代','11.2%','196.80','+2.07'],['000858','五粮液','9.8%','142.30','-0.86'],['601318','中国平安','8.4%','48.62','+0.35'],['002415','海康威视','7.1%','31.14','-1.12']] },
+  { id:'r', t:'风险敞口', en:'Risk', p:'三条预警：一条高等级（行业集中超限）、一条中等级（单票接近止损）、一条低等级（组合夏普低于目标）。建议先减机械设备，再补电子。',
+    head:['级别','对象','风险项','当前','阈值'], rows:[['高','行业集中','机械设备暴露','9.5%','8.0%'],['中','单票止损','深科技','-4.7%','-8.0%'],['低','组合夏普','全组合','0.06','1.00']] },
+  { id:'v', t:'信号复盘', en:'Review', p:'近 30 个信号命中率 92%，按 next_open 扣一字涨停核算。失手的两笔都在缩量日，属于阈值附近的边界样本。',
+    head:['日期','代码','信号','置信度','T+5'], rows:[['11-27','603960','买入','86','+4.12'],['11-26','000021','买入','78','-1.08'],['11-25','300750','加仓','82','+3.64'],['11-24','002261','卖出','71','+2.08']] }
+];
+var secs = document.getElementById('secs'), toc = document.getElementById('toc');
+SECS.forEach(function (s) {
+  var sec = document.createElement('section'); sec.className='sec'; sec.id='sec-'+s.id;
+  var h = document.createElement('h2'); h.textContent = s.t;
+  var sm = document.createElement('small'); sm.textContent = s.en; h.appendChild(sm); sec.appendChild(h);
+  var p = document.createElement('p'); p.textContent = s.p; sec.appendChild(p);
+  var tb = document.createElement('table');
+  var th = document.createElement('thead'); var tr = document.createElement('tr');
+  s.head.forEach(function (c, i) { var x=document.createElement('th'); if(i>=s.head.length-2) x.className='r'; x.textContent=c; tr.appendChild(x); });
+  th.appendChild(tr); tb.appendChild(th);
+  var tbody = document.createElement('tbody');
+  s.rows.forEach(function (r) {
+    var row = document.createElement('tr');
+    r.forEach(function (c, i) {
+      var td = document.createElement('td');
+      if (i===1||i===2) td.className='n';
+      if (i>=s.head.length-2) td.className=(td.className+' r').trim();
+      td.textContent = c;
+      if (/^[+-]\d/.test(c)) td.className=(td.className+' '+(parseFloat(c)>=0?'up':'down')).trim();
+      row.appendChild(td);
+    });
+    tbody.appendChild(row);
+  });
+  tb.appendChild(tbody); sec.appendChild(tb); secs.appendChild(sec);
+  var a = document.createElement('a'); a.href='#sec-'+s.id; a.textContent = s.t;
+  a.addEventListener('click', function(e){ e.preventDefault(); document.getElementById('sec-'+s.id).scrollIntoView({behavior:'smooth'}); });
+  toc.appendChild(a);
+});
+var links = Array.prototype.slice.call(toc.querySelectorAll('a'));
+window.addEventListener('scroll', function(){
+  var best = 0;
+  SECS.forEach(function(s,i){ var r=document.getElementById('sec-'+s.id).getBoundingClientRect(); if (r.top < 120) best = i; });
+  links.forEach(function(a,i){ a.classList.toggle('on', i===best); });
+});
+var THEMES=[{id:'dark',label:'深色'},{id:'light',label:'浅色'},{id:'system',label:'跟随系统'}];
+var TS={dark:'<path d="M14.2 10.4A6 6 0 018.6 4.8a6 6 0 105.6 5.6z"/>',
+  light:'<circle cx="9" cy="9" r="3.6"/><path d="M9 1.8v1.8M9 14.4v1.8M16.2 9h-1.8M3.6 9H1.8M14.1 3.9l-1.3 1.3M5.2 12.8l-1.3 1.3M14.1 14.1l-1.3-1.3M5.2 5.2L3.9 3.9"/>',
+  system:'<rect x="1.8" y="3" width="14.4" height="10" rx="1"/><path d="M6.6 16.2h4.8"/>'};
+var theme=localStorage.getItem('vBTheme')||'system';
+function applyTheme(t){ theme=t; localStorage.setItem('vBTheme',t);
+  document.documentElement.setAttribute('data-theme',t);
+  var b=document.getElementById('themeBtn');
+  var lbl=(THEMES.filter(function(x){return x.id===t;})[0]||{}).label||t;
+  b.innerHTML='<svg viewBox="0 0 18 18">'+(TS[t]||TS.system)+'</svg><span>'+lbl+'</span>';
+  b.className='btn'+(t==='system'?' on':'');
+}
+document.getElementById('themeBtn').addEventListener('click',function(){ var ids=['dark','light','system']; applyTheme(ids[(ids.indexOf(theme)+1)%ids.length]); });
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change',function(){ if(theme==='system') document.documentElement.setAttribute('data-theme','system'); });
+var cs=localStorage.getItem('vBCs')||'china';
+function applyCs(v){ cs=v; localStorage.setItem('vBCs',v); document.documentElement.setAttribute('data-color-scheme',v);
+  document.getElementById('csBtn').textContent = v==='china'?'红涨绿跌':'绿涨红跌'; }
+document.getElementById('csBtn').addEventListener('click',function(){ applyCs(cs==='china'?'international':'china'); });
+applyTheme(theme); applyCs(cs);</script>
+</body>
+</html>

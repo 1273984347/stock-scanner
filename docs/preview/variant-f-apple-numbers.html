@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang=zh-CN data-theme=dark>
+<head>
+<meta charset=UTF-8>
+<meta name=viewport content=width=device-width,initial-scale=1.0>
+<title>Quant A-Share - Apple Numbers 式</title>
+<style>/* ============================================================
+   Apple HIG 适配层 —— 令牌与材质
+   依据：D:\Anthropic\.cache\apple_hig\（color / materials / layout /
+        buttons / sidebars / toolbars / segmented-controls / dark-mode）
+   要点：
+   1. Liquid Glass 只用于**控件与导航层**，内容层用实色（materials.md）
+   2. 强调色用系统蓝 #007AFF（Apple 标准）；涨跌红绿是独立语义色（color.md：
+      同一颜色不得表达两种含义）
+   3. 暗色不是亮色的反转，而是**更暗的背景 + 更亮的前景**（dark-mode.md）
+   4. 内容层靠**留白与容器形状**分组，不靠描边（layout.md）
+   5. 命中区 ≥ 44pt，按钮必须有按压态（buttons.md）
+   ============================================================ */
+
+:root {
+  /* --- 内容层（实色） --- */
+  --bg: #F2F2F7;              /* systemGroupedBackground 亮 */
+  --surface: #FFFFFF;          /* 次级容器 */
+  --surface-2: #FFFFFF;
+  --content-sep: rgba(60,60,67,.29);   /* separator */
+  --content-sep-opaque: #C6C6C8;
+
+  /* --- 文字（labelColor 四级） --- */
+  --label: #000000;
+  --label-2: rgba(60,60,67,.60);
+  --label-3: rgba(60,60,67,.30);
+  --label-4: rgba(60,60,67,.18);
+
+  /* --- 系统蓝：唯一强调色 --- */
+  --accent: #007AFF;
+  --accent-2: #0A84FF;
+  --accent-ink: #FFFFFF;
+  --accent-fill: rgba(0,122,255,.12);
+
+  /* --- 语义色（涨/跌独立于强调色） --- */
+  --up: #FF3B30;
+  --down: #34C759;
+  --warn: #FF9500;
+  --up-fill: rgba(255,59,48,.12);
+  --down-fill: rgba(52,199,89,.12);
+
+  /* --- 控件层（Liquid Glass） --- */
+  --glass: rgba(255,255,255,.72);
+  --glass-2: rgba(255,255,255,.52);
+  --glass-border: rgba(0,0,0,.06);
+  --glass-hl: rgba(255,255,255,.7);
+  --glass-blur: 20px;
+
+  /* --- 形状 --- */
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 16px;
+  --r-xl: 22px;
+
+  /* --- 字体：SF Pro 栈（Apple 官方） --- */
+  --font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Segoe UI Variable', 'Segoe UI', 'Helvetica Neue', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Microsoft YaHei', Arial, sans-serif;
+  --font-num: ui-monospace, 'SF Mono', 'SFMono-Regular', Menlo, monospace;
+
+  --shadow-1: 0 1px 2px rgba(0,0,0,.04);
+  --shadow-2: 0 6px 20px -8px rgba(0,0,0,.18);
+  --shadow-3: 0 18px 48px -16px rgba(0,0,0,.26);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --bg: #000000;
+    --surface: #1C1C1E;
+    --surface-2: #2C2C2E;
+    --content-sep: rgba(84,84,88,.65);
+    --content-sep-opaque: #38383A;
+
+    --label: #FFFFFF;
+    --label-2: rgba(235,235,245,.60);
+    --label-3: rgba(235,235,245,.30);
+    --label-4: rgba(235,235,245,.18);
+
+    --accent: #0A84FF;
+    --accent-2: #409CFF;
+    --accent-fill: rgba(10,132,255,.20);
+
+    --up: #FF453A;
+    --down: #30D158;
+    --warn: #FF9F0A;
+    --up-fill: rgba(255,69,58,.18);
+    --down-fill: rgba(48,209,88,.18);
+
+    --glass: rgba(28,28,30,.72);
+    --glass-2: rgba(44,44,46,.52);
+    --glass-border: rgba(255,255,255,.10);
+    --glass-hl: rgba(255,255,255,.08);
+
+    --shadow-1: 0 1px 2px rgba(0,0,0,.4);
+    --shadow-2: 0 6px 20px -8px rgba(0,0,0,.6);
+    --shadow-3: 0 18px 48px -16px rgba(0,0,0,.7);
+  }
+}
+
+[data-theme='light'] {
+  --bg: #F2F2F7;
+  --surface: #FFFFFF;
+  --surface-2: #FFFFFF;
+  --content-sep: rgba(60,60,67,.29);
+  --content-sep-opaque: #C6C6C8;
+  --label: #000000;
+  --label-2: rgba(60,60,67,.60);
+  --label-3: rgba(60,60,67,.30);
+  --label-4: rgba(60,60,67,.18);
+  --accent: #007AFF;
+  --accent-2: #0A84FF;
+  --accent-ink: #FFFFFF;
+  --accent-fill: rgba(0,122,255,.12);
+  --up: #FF3B30;
+  --down: #34C759;
+  --warn: #FF9500;
+  --up-fill: rgba(255,59,48,.12);
+  --down-fill: rgba(52,199,89,.12);
+  --glass: rgba(255,255,255,.72);
+  --glass-2: rgba(255,255,255,.52);
+  --glass-border: rgba(0,0,0,.06);
+  --glass-hl: rgba(255,255,255,.7);
+}
+
+[data-color-scheme='international'] { --up: #34C759; --down: #FF3B30;
+  --up-fill: rgba(52,199,89,.12); --down-fill: rgba(255,59,48,.12); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light'])[data-color-scheme='international'] {
+    --up: #30D158; --down: #FF453A;
+    --up-fill: rgba(48,209,88,.18); --down-fill: rgba(255,69,58,.18);
+  }
+}
+[data-theme='light'][data-color-scheme='international'] {
+  --up: #34C759; --down: #FF3B30;
+  --up-fill: rgba(52,199,89,.12); --down-fill: rgba(255,59,48,.12);
+}
+/* ============================================================
+   Apple HIG 组件层 —— 共用样式
+   ============================================================ */
+* { box-sizing:border-box; margin:0; padding:0; }
+html,body { height:100%; }
+body {
+  background:var(--bg); color:var(--label);
+  font-family:var(--font); font-size:15px; line-height:1.4;
+  overflow:hidden; -webkit-font-smoothing:antialiased;
+}
+.num { font-family:var(--font-num); font-variant-numeric:tabular-nums; }
+.up { color:var(--up); } .down { color:var(--down); }
+
+/* ---------- Liquid Glass 材质（仅控件层） ---------- */
+.glass {
+  background:var(--glass);
+  -webkit-backdrop-filter:blur(var(--glass-blur)) saturate(180%);
+  backdrop-filter:blur(var(--glass-blur)) saturate(180%);
+  border:1px solid var(--glass-border);
+}
+.glass-hl::before {
+  content:''; position:absolute; inset:0; border-radius:inherit;
+  pointer-events:none;
+  background:linear-gradient(180deg, var(--glass-hl), transparent 60%);
+}
+
+/* ---------- 工具栏 ---------- */
+.toolbar {
+  position:relative;
+  height:52px; display:flex; align-items:center; gap:8px;
+  padding:0 12px;
+  border-bottom:0.5px solid var(--content-sep);
+  z-index:20;
+}
+.tb-title { font-size:17px; font-weight:600; letter-spacing:-.01em; margin-right:4px; }
+.tb-sub { font-size:13px; color:var(--label-2); }
+.tb-spacer { flex:1; }
+
+/* ---------- 分段控件 ---------- */
+.seg { display:inline-flex; padding:2px; gap:2px; background:var(--label-4); border-radius:9px; }
+.seg button {
+  border:none; background:transparent; cursor:pointer;
+  height:26px; padding:0 11px; border-radius:7px;
+  font-family:var(--font); font-size:13px; font-weight:500; color:var(--label);
+  transition:background .18s ease, box-shadow .18s ease;
+}
+.seg button.on {
+  background:var(--surface);
+  box-shadow:0 1px 3px rgba(0,0,0,.12), 0 0 1px rgba(0,0,0,.06);
+  font-weight:600;
+}
+
+/* ---------- 按钮 ---------- */
+.btn {
+  position:relative;
+  height:32px; min-width:32px; padding:0 12px;
+  border:0.5px solid var(--content-sep-opaque); border-radius:8px;
+  background:var(--surface); color:var(--label);
+  font-family:var(--font); font-size:13px; font-weight:500;
+  cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:5px;
+  transition:background .15s ease, transform .1s ease;
+}
+.btn:hover { background:var(--label-4); }
+.btn:active { transform:scale(.97); opacity:.85; }
+.btn.primary { background:var(--accent); color:#fff; border-color:transparent; }
+.btn.primary:hover { background:var(--accent-2); }
+.btn.icon { padding:0; width:32px; }
+.btn svg { width:16px; height:16px; stroke:currentColor; fill:none; stroke-width:1.6;
+  stroke-linecap:round; stroke-linejoin:round; }
+
+/* ---------- 侧栏 ---------- */
+.sidebar {
+  position:relative; width:212px; flex-shrink:0;
+  display:flex; flex-direction:column;
+  border-right:0.5px solid var(--content-sep);
+  z-index:10;
+  transition:width .22s cubic-bezier(.32,.72,0,1);
+}
+.sidebar.collapsed { width:64px; }
+.sb-group { padding:10px 10px 2px; }
+.sb-head {
+  font-size:11px; font-weight:600; letter-spacing:.02em;
+  color:var(--label-2); text-transform:uppercase; padding:0 8px 5px;
+}
+.sb-item {
+  display:flex; align-items:center; gap:9px;
+  height:34px; padding:0 8px; border-radius:7px;
+  color:var(--label); font-size:14px; cursor:pointer;
+  transition:background .14s ease;
+}
+.sb-item:hover { background:var(--label-4); }
+.sb-item.on { background:var(--accent); color:#fff; font-weight:500; }
+.sb-item svg { width:18px; height:18px; stroke:currentColor; fill:none; stroke-width:1.6;
+  stroke-linecap:round; stroke-linejoin:round; flex-shrink:0; }
+.sb-item .count { margin-left:auto; font-size:12px; color:var(--label-3); font-family:var(--font-num); }
+.sb-item.on .count { color:rgba(255,255,255,.75); }
+.sidebar.collapsed .sb-label, .sidebar.collapsed .sb-item .count { display:none; }
+.sidebar.collapsed .sb-head { display:none; }
+.sidebar.collapsed .sb-item { justify-content:center; padding:0; }
+
+/* ---------- 内容容器 ---------- */
+.content { flex:1; min-width:0; display:flex; flex-direction:column; overflow:hidden; }
+.card { background:var(--surface); border-radius:var(--r-lg); box-shadow:0 1px 2px rgba(0,0,0,.04); overflow:hidden; }
+.card-h { display:flex; align-items:center; gap:10px; padding:13px 16px 11px; }
+.card-h h2 { font-size:17px; font-weight:600; letter-spacing:-.01em; }
+.card-h .sub { font-size:13px; color:var(--label-2); }
+.card-h .right { margin-left:auto; display:flex; gap:8px; align-items:center; }
+
+/* ---------- 列表 ---------- */
+.inset { margin:0 16px 16px; background:var(--surface); border-radius:var(--r-md); overflow:hidden; }
+.row {
+  display:flex; align-items:center; gap:10px;
+  padding:10px 16px; min-height:44px;
+  border-bottom:0.5px solid var(--content-sep); cursor:pointer;
+}
+.row:last-child { border-bottom:none; }
+.row:hover { background:var(--label-4); }
+.row.on { background:var(--accent-fill); }
+/* 表格选中行：Apple 风格用浅填充 + 行首指示，不铺整行强色 */
+tbody tr.on td { background:var(--accent-fill); }
+.row .lead { width:26px; height:26px; border-radius:7px; background:var(--label-4);
+  display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:600;
+  color:var(--label-2); flex-shrink:0; }
+.row .name { font-size:15px; }
+.row .meta { font-size:13px; color:var(--label-2); }
+.row .val { margin-left:auto; font-family:var(--font-num); font-variant-numeric:tabular-nums; }
+
+/* ---------- 表格 ---------- */
+table { width:100%; border-collapse:collapse; }
+th {
+  text-align:left; padding:9px 16px; font-size:12px; font-weight:600;
+  color:var(--label-2); border-bottom:0.5px solid var(--content-sep); white-space:nowrap;
+}
+td {
+  padding:9px 16px; font-size:14px;
+  border-bottom:0.5px solid var(--content-sep); white-space:nowrap;
+}
+tbody tr:last-child td { border-bottom:none; }
+tbody tr { cursor:pointer; }
+tbody tr:hover td { background:var(--label-4); }
+th.r, td.r { text-align:right; }
+td.n { font-family:var(--font-num); font-variant-numeric:tabular-nums; }
+/* 正负号对齐：等宽体下 + 与 - 占位一致 */
+td.r.up::before, td.r.down::before { display:inline-block; width:0; }
+
+/* ---------- 状态栏 ---------- */
+.statusbar {
+  height:28px; display:flex; align-items:center; gap:16px;
+  padding:0 12px; font-size:12px; color:var(--label-2);
+  border-top:0.5px solid var(--content-sep); z-index:20;
+}
+.statusbar .num { font-size:12px; }
+.dot { width:7px; height:7px; border-radius:50%; background:var(--down); display:inline-block;
+  margin-right:5px; vertical-align:1px; }
+
+/* ---------- 搜索框 ---------- */
+.search {
+  height:28px; width:220px; border-radius:8px;
+  background:var(--label-4); border:0.5px solid transparent;
+  display:flex; align-items:center; gap:6px; padding:0 9px;
+  color:var(--label-2); font-size:13px;
+}
+.search:focus-within { background:var(--surface); border-color:var(--accent); }
+.search svg { width:14px; height:14px; stroke:currentColor; fill:none; stroke-width:2; }
+/* 变体 F · Apple Numbers 式 —— 表格优先 + 检查器 + 冻结表头 */
+.app2 { display:flex; height:100vh; }
+.sheet { flex:1; min-width:0; display:flex; flex-direction:column; overflow:hidden; }
+
+/* 公式栏（Numbers 的 formula bar） */
+.fbar {
+  height:34px; display:flex; align-items:center; gap:0;
+  border-bottom:0.5px solid var(--content-sep); background:var(--surface);
+}
+.fbar .fx {
+  width:40px; text-align:center; font-size:13px; color:var(--label-3);
+  border-inline-end:0.5px solid var(--content-sep); align-self:stretch;
+  display:flex; align-items:center; justify-content:center;
+}
+.fbar .addr {
+  width:150px; padding:0 10px; font-size:13px; font-family:var(--font-num);
+  color:var(--label-2); border-inline-end:0.5px solid var(--content-sep);
+  align-self:stretch; display:flex; align-items:center;
+}
+.fbar .formula { flex:1; padding:0 10px; font-size:13px; color:var(--label); align-self:stretch;
+  display:flex; align-items:center; }
+.fbar .formula b { font-family:var(--font-num); font-weight:500; }
+
+/* 工具栏 */
+.tbar {
+  height:44px; display:flex; align-items:center; gap:8px; padding:0 12px;
+  border-bottom:0.5px solid var(--content-sep);
+}
+.tbar .title { font-size:15px; font-weight:600; }
+.tbar .sp { flex:1; }
+
+/* 表格区（Apple 表格：交替行色 + 冻结表头 + 选中列高亮） */
+.sheetwrap { flex:1; overflow:auto; background:var(--surface); }
+table.sheet { width:100%; min-width:1080px; border-collapse:separate; border-spacing:0; }
+table.sheet thead th {
+  position:sticky; top:0; z-index:3; background:var(--surface-2);
+  text-align:right; padding:7px 12px; font-size:11px; font-weight:600;
+  color:var(--label-2); border-bottom:0.5px solid var(--content-sep-opaque);
+  border-inline-end:0.5px solid var(--content-sep); white-space:nowrap;
+}
+table.sheet thead th.l { text-align:left; }
+table.sheet thead th.sel { color:var(--accent); box-shadow:inset 0 -2px 0 var(--accent); }
+table.sheet tbody td {
+  padding:5px 12px; font-size:12px; text-align:right; white-space:nowrap;
+  border-bottom:0.5px solid var(--content-sep);
+  border-inline-end:0.5px solid var(--content-sep);
+}
+table.sheet tbody td.l { text-align:left; }
+table.sheet tbody td.n { font-family:var(--font-num); font-variant-numeric:tabular-nums; }
+table.sheet tbody tr:nth-child(even) td { background:var(--label-4); }
+table.sheet tbody tr:hover td { background:var(--accent-fill); }
+table.sheet tbody tr.on td { background:var(--accent-fill); }
+table.sheet tbody tr.on td:first-child { box-shadow:inset 2px 0 0 var(--accent); }
+
+/* 底部汇总条（Numbers 的 footer） */
+.sumbar {
+  height:30px; display:flex; align-items:center; gap:0;
+  border-top:0.5px solid var(--content-sep-opaque); background:var(--surface-2);
+  font-size:11px; color:var(--label-2);
+}
+.sumbar .cell { padding:0 12px; border-inline-end:0.5px solid var(--content-sep); height:100%;
+  display:flex; align-items:center; gap:5px; }
+.sumbar .cell b { font-family:var(--font-num); color:var(--label); font-weight:600; }
+.sumbar .sp { flex:1; }
+
+/* 右侧检查器（Numbers 的 format inspector） */
+.fmt { width:264px; flex-shrink:0; border-inline-start:0.5px solid var(--content-sep); overflow-y:auto; }
+.fmt-sec { padding:14px 16px; border-bottom:0.5px solid var(--content-sep); }
+.fmt-h { font-size:12px; font-weight:600; color:var(--label-2); margin-bottom:9px; }
+.fmt-row { display:flex; justify-content:space-between; align-items:center; padding:4px 0; font-size:13px; }
+.fmt-row .k { color:var(--label-2); }
+.fmt-row .v { font-family:var(--font-num); }
+.swatch { width:16px; height:16px; border-radius:4px; display:inline-block; vertical-align:-3px; margin-inline-end:6px; }
+.fmt-toggle { display:flex; background:var(--label-4); border-radius:8px; padding:2px; gap:2px; }
+.fmt-toggle { flex-wrap:wrap; }
+.fmt-toggle button { flex:1 1 30%; height:24px; border:none; background:transparent; border-radius:6px; white-space:nowrap; font-size:11px; padding:0 2px;
+  font-family:var(--font); font-size:12px; cursor:pointer; color:var(--label); }
+.fmt-toggle button.on { background:var(--surface); box-shadow:0 1px 3px rgba(0,0,0,.12); font-weight:600; }
+</style>
+</head>
+<body><div class="app2">
+  <aside class="sidebar glass" id="sidebar"></aside>
+  <div class="sheet">
+    <header class="tbar">
+      <div class="title">候选清单</div>
+      <div class="seg" id="tabSeg"></div>
+      <div class="sp"></div>
+      <div class="search"><svg viewBox="0 0 16 16"><circle cx="7" cy="7" r="5"/><path d="M11 11l4 4"/></svg>筛选</div>
+      <button class="btn" id="themeBtn">主题</button>
+      <button class="btn" id="csBtn">红涨绿跌</button>
+    </header>
+    <div class="fbar">
+      <div class="fx">fx</div>
+      <div class="addr" id="addr">B3</div>
+      <div class="formula" id="formula"></div>
+    </div>
+    <div class="sheetwrap"><table class="sheet" id="sheet"></table></div>
+    <div class="sumbar" id="sumbar"></div>
+  </div>
+  <aside class="fmt" id="fmt"></aside>
+</div>
+<footer class="statusbar glass" id="statusbar"></footer><script>var SYM = {
+  scanner:   '<path d="M3 12.5l3.5-4 2.8 2.4L14 5.5"/><path d="M14 5.5h-3.2M14 5.5v3.2"/>',
+  portfolio: '<path d="M3 3h6v8H3zM11 3h6v5h-6zM11 10h6v7h-6zM3 13h6v4H3z"/>',
+  risk:      '<path d="M10 2.5l6.5 2.6v4.4c0 3.5-2.7 6.2-6.5 7.6-3.8-1.4-6.5-4.1-6.5-7.6V5.1z"/>',
+  positions: '<rect x="2.5" y="4" width="15" height="10" rx="2"/><path d="M2.5 8h15M7 4v10"/>',
+  exposures: '<circle cx="10" cy="10" r="6.5"/><circle cx="10" cy="10" r="2.5"/>',
+  signals:   '<circle cx="10" cy="10" r="2.2"/><path d="M4.8 4.8a7.4 7.4 0 000 10.4M15.2 4.8a7.4 7.4 0 010 10.4"/>',
+  trades:    '<path d="M3 12l3.6-4 2.8 2.4L13.6 5.6"/><path d="M3 16h14"/>',
+  backtest:  '<circle cx="10" cy="10" r="6.8"/><path d="M10 5.8V10l2.8 2"/>',
+  strategy:  '<path d="M4.5 2.8v14.4M15.5 2.8v14.4M4.5 7h11M4.5 13h11"/>',
+  audit:     '<path d="M5 2.8h10v14.4H5z"/><path d="M7.6 6.2h4.8M7.6 9h4.8M7.6 11.8h3"/>',
+  reports:   '<rect x="3" y="2.8" width="14" height="14.4" rx="2"/><path d="M6 6.4h8M6 9.4h8M6 12.4h5"/>',
+  notifications: '<path d="M10 3a4.2 4.2 0 00-4.2 4.2V10l-1.6 2.6h11.6L14.2 10V7.2A4.2 4.2 0 0010 3z"/><path d="M8.4 15.2a1.9 1.9 0 003.2 0"/>',
+  settings:  '<circle cx="10" cy="10" r="2.6"/><path d="M10 2.4v2.2M10 15.4v2.2M17.6 10h-2.2M4.6 10h-2.2M15.4 4.6l-1.6 1.6M6.2 13.8l-1.6 1.6M15.4 15.4l-1.6-1.6M6.2 6.2L4.6 4.6"/>'
+};
+var THEME_SVG = {
+  light: '<circle cx="10" cy="10" r="3.8"/>',
+  dark: '<path d="M15.8 11.2A6.6 6.6 0 019.4 4.8a6.6 6.6 0 106.4 6.4z"/>',
+  system: '<rect x="2.4" y="3.6" width="15.2" height="10.6" rx="2"/><path d="M7.4 17.4h5.2"/>'
+};
+var NAV = [
+  { g:'扫描', items:[ {id:'scanner',n:'选股结果',c:'30'},{id:'signals',n:'信号追踪',c:'92%'} ] },
+  { g:'组合', items:[ {id:'portfolio',n:'优化组合',c:'16'},{id:'positions',n:'持仓概况',c:'65%'},{id:'exposures',n:'因子暴露',c:'9'} ] },
+  { g:'风险', items:[ {id:'risk',n:'风控中心',c:'3'},{id:'backtest',n:'策略回测',c:'6'} ] },
+  { g:'记录', items:[ {id:'trades',n:'交易历史',c:'24'},{id:'audit',n:'决策审计',c:'15'},{id:'reports',n:'历史报告',c:'30'} ] },
+  { g:'', items:[ {id:'strategy',n:'策略对比'},{id:'notifications',n:'通知中心'},{id:'settings',n:'设置'} ] }
+];
+var TABS = [
+  { t:'热门板块', rows:[
+    ['603960','克来机电','机械设备','78.5','3.21','9.50','1.82','1284.0','2.1'],
+    ['000021','深科技','电子','76.2','-1.04','6.30','3.44','2150.0','0.8'],
+    ['002261','拓维信息','计算机','74.8','2.87','9.50','-0.52','1180.0','3.6'],
+    ['603039','全筑股份','建筑装饰','72.1','1.15','3.00','0.31','410.0','0.4'],
+    ['002651','利君股份','国防军工','70.6','-0.42','2.50','1.04','620.0','1.1'],
+    ['002872','天圣制药','医药商业','69.3','0.88','2.50','0.22','380.0','0.3'],
+    ['600280','中央商场','商业贸易','68.0','-1.76','2.50','-0.88','290.0','0.6'],
+    ['000158','常山北明','软件开发','66.4','4.52','4.30','2.10','1450.0','4.2'],
+    ['002912','中新赛克','网络安全','65.1','1.62','3.10','0.44','880.0','1.2'],
+    ['600171','上海贝岭','半导体','63.8','-2.24','2.80','-1.02','760.0','0.9'],
+    ['000977','浪潮信息','计算机','62.4','1.88','2.50','0.77','1180.0','2.4'],
+    ['300474','景嘉微','半导体','61.7','-0.66','2.10','1.34','540.0','3.1']
+  ]},
+  { t:'涨停复盘', rows:[
+    ['002261','拓维信息','计算机','74.8','2.87','9.50','-0.52','1180.0','3.6'],
+    ['000158','常山北明','软件开发','66.4','4.52','4.30','2.10','1450.0','4.2'],
+    ['603039','全筑股份','建筑装饰','72.1','1.15','3.00','0.31','410.0','0.4'],
+    ['603960','克来机电','机械设备','78.5','3.21','9.50','1.82','1284.0','2.1'],
+    ['002651','利君股份','国防军工','70.6','-0.42','2.50','1.04','620.0','1.1'],
+    ['000977','浪潮信息','计算机','62.4','1.88','2.50','0.77','1180.0','2.4'],
+    ['300474','景嘉微','半导体','61.7','-0.66','2.10','1.34','540.0','3.1'],
+    ['002912','中新赛克','网络安全','65.1','1.62','3.10','0.44','880.0','1.2']
+  ]},
+  { t:'龙虎榜', rows:[
+    ['603960','克来机电','机械设备','78.5','3.21','9.50','1.82','1284.0','2.1'],
+    ['002872','天圣制药','医药商业','69.3','0.88','2.50','0.22','380.0','0.3'],
+    ['600280','中央商场','商业贸易','68.0','-1.76','2.50','-0.88','290.0','0.6'],
+    ['000021','深科技','电子','76.2','-1.04','6.30','3.44','2150.0','0.8'],
+    ['600171','上海贝岭','半导体','63.8','-2.24','2.80','-1.02','760.0','0.9'],
+    ['002651','利君股份','国防军工','70.6','-0.42','2.50','1.04','620.0','1.1']
+  ]}
+];
+var COLS = ['代码','名称','行业','评分','涨跌','仓位','量比','市值(亿)','换手%'];
+function el(t,c,x){var e=document.createElement(t); if(c)e.className=c; if(x!=null)e.textContent=x; return e;}
+function svg(p,vb){var s=document.createElementNS('http://www.w3.org/2000/svg','svg'); s.setAttribute('viewBox',vb||'0 0 20 20'); s.innerHTML=p; return s;}
+var activeTab=0, activeRow=0, selCol=3;
+
+function renderSidebar(active){
+  var sb=document.getElementById('sidebar'); sb.innerHTML='';
+  NAV.forEach(function(g){
+    if(g.g) sb.appendChild(el('div','sb-head',g.g));
+    g.items.forEach(function(it){
+      var d=el('div','sb-item'+(it.id===active?' on':''));
+      d.appendChild(svg(SYM[it.id]||''));
+      d.appendChild(el('span','sb-label',it.n));
+      if(it.c) d.appendChild(el('span','count',it.c));
+      d.addEventListener('click',function(){
+        document.querySelectorAll('.sb-item').forEach(function(x){x.classList.remove('on');});
+        d.classList.add('on');
+      });
+      sb.appendChild(d);
+    });
+  });
+}
+
+function renderSheet(){
+  var t=document.getElementById('sheet'); t.innerHTML='';
+  var th=el('thead'); var tr=el('tr');
+  COLS.forEach(function(c,i){ tr.appendChild(el('th', (i<3?'l ':'')+(i===selCol?'sel':''), c)); });
+  th.appendChild(tr); t.appendChild(th);
+  var tb=el('tbody');
+  var rows=TABS[activeTab].rows;
+  rows.forEach(function(r,i){
+    var row=el('tr');
+    if(i===activeRow) row.className='on';
+    r.forEach(function(c,j){
+      var td=el('td', (j<3?'l ':'')+(j>=3?'n':''), c);
+      if(j===4) td.className=(j<3?'l ':'n ')+(parseFloat(c)>=0?'up':'down');
+      if(j===selCol) td.style.boxShadow='inset 2px 0 0 var(--accent)';
+      row.appendChild(td);
+    });
+    row.addEventListener('click',function(){ activeRow=i; renderSheet(); renderFmt(); renderSum(); });
+    tb.appendChild(row);
+  });
+  t.appendChild(tb);
+}
+
+function renderSum(){
+  var sb=document.getElementById('sumbar'); sb.innerHTML='';
+  var rows=TABS[activeTab].rows;
+  var sum=0, up=0, wsum=0;
+  rows.forEach(function(r){ sum+=parseFloat(r[3]); wsum+=parseFloat(r[5]); if(parseFloat(r[4])>0) up++; });
+  var avg=(sum/rows.length).toFixed(2);
+  var items=[['数量',String(rows.length)],['均分',avg],['上涨',up+' / '+rows.length],['仓位和',wsum.toFixed(1)+'%']];
+  items.forEach(function(p){ var c=el('div','cell'); c.appendChild(el('span',null,p[0])); c.appendChild(el('b',null,p[1])); sb.appendChild(c); });
+  var sp=el('div','sp'); sb.appendChild(sp);
+  var c2=el('div','cell'); c2.appendChild(el('span',null,'信号准确率')); c2.appendChild(el('b',null,'92%')); sb.appendChild(c2);
+}
+
+function renderFmt(){
+  var f=document.getElementById('fmt'); f.innerHTML='';
+  var r=TABS[activeTab].rows[activeRow];
+  var s1=el('div','fmt-sec');
+  s1.appendChild(el('div','fmt-h','单元格'));
+  var r1=el('div','fmt-row'); r1.appendChild(el('span','k','值')); r1.appendChild(el('span','v',r[3])); s1.appendChild(r1);
+  var r2=el('div','fmt-row'); r2.appendChild(el('span','k','名称')); r2.appendChild(el('span','v',r[1])); s1.appendChild(r2);
+  var r3=el('div','fmt-row'); r3.appendChild(el('span','k','行业')); r3.appendChild(el('span','v',r[2])); s1.appendChild(r3);
+  f.appendChild(s1);
+  var s2=el('div','fmt-sec');
+  s2.appendChild(el('div','fmt-h','涨跌样式'));
+  var tg=el('div','fmt-toggle');
+  [['china','红涨绿跌'],['international','绿涨红跌']].forEach(function(x){
+    var b=el('button', cs===x[0]?'on':'', x[1]);
+    b.addEventListener('click',function(){ applyCs(x[0]); renderFmt(); renderSheet(); });
+    tg.appendChild(b);
+  });
+  s2.appendChild(tg);
+  var sw=el('div','fmt-row'); sw.style.marginTop='8px';
+  var sp2=el('span'); sp2.innerHTML='<i class="swatch" style="background:var(--up)"></i>上涨';
+  sw.appendChild(sp2); s2.appendChild(sw);
+  var sw2=el('div','fmt-row');
+  var sp3=el('span'); sp3.innerHTML='<i class="swatch" style="background:var(--down)"></i>下跌';
+  sw2.appendChild(sp3); s2.appendChild(sw2);
+  f.appendChild(s2);
+  var s3=el('div','fmt-sec');
+  s3.appendChild(el('div','fmt-h','列'));
+  var tg2=el('div','fmt-toggle');
+  COLS.forEach(function(c,i){
+    var b=el('button', i===selCol?'on':'', c.slice(0,2));
+    b.addEventListener('click',function(){ selCol=i; renderSheet(); renderFmt(); });
+    tg2.appendChild(b);
+  });
+  s3.appendChild(tg2);
+  f.appendChild(s3);
+  var s4=el('div','fmt-sec');
+  s4.appendChild(el('div','fmt-h','说明'));
+  var p=el('div','fmt-row'); p.style.display='block'; p.style.fontSize='12px'; p.style.lineHeight='1.6'; p.style.color='var(--label-2)';
+  p.textContent='评分来自四维打分（基本面/资金流/新闻情绪/技术面），缺维剔除后归一权重。';
+  s4.appendChild(p);
+  f.appendChild(s4);
+}
+
+function renderSeg(){
+  var seg=document.getElementById('tabSeg'); seg.innerHTML='';
+  TABS.forEach(function(t,i){
+    var b=el('button', i===activeTab?'on':'', t.t);
+    b.addEventListener('click',function(){ activeTab=i; activeRow=0; renderSeg(); renderSheet(); renderSum(); renderFmt(); });
+    seg.appendChild(b);
+  });
+}
+
+var theme=localStorage.getItem('apTheme')||'system';
+function applyTheme(t){
+  theme=t; localStorage.setItem('apTheme',t);
+  document.documentElement.setAttribute('data-theme',t);
+  var b=document.getElementById('themeBtn');
+  b.innerHTML='<svg viewBox="0 0 20 20">'+THEME_SVG[t]+'</svg>';
+  b.title = t==='dark'?'深色':(t==='light'?'浅色':'跟随系统');
+}
+var cs=localStorage.getItem('apCs')||'china';
+function applyCs(v){
+  cs=v; localStorage.setItem('apCs',v);
+  document.documentElement.setAttribute('data-color-scheme',v);
+  document.getElementById('csBtn').textContent = v==='china'?'红涨绿跌':'绿涨红跌';
+}
+document.getElementById('themeBtn').addEventListener('click',function(){
+  var ids=['dark','light','system'];
+  applyTheme(ids[(ids.indexOf(theme)+1)%ids.length]);
+});
+document.getElementById('csBtn').addEventListener('click',function(){ applyCs(cs==='china'?'international':'china'); renderFmt(); renderSheet(); });
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change',function(){
+  if(theme==='system') document.documentElement.setAttribute('data-theme','system');
+});
+
+var st=document.getElementById('statusbar');
+st.innerHTML='<span><i class="dot on"></i>WebSocket 已连接</span><span>数据源 TDX</span>'+
+  '<span>最后更新 14:02:31</span><span style="flex:1"></span>'+
+  '<span>沪深300 <span class="num up">3,412.55 +0.82%</span></span>';
+
+var ad=document.getElementById('addr'), fm=document.getElementById('formula');
+ad.textContent = 'A'+(activeRow+1);
+fm.innerHTML = '<b>'+TABS[activeTab].rows[activeRow][0]+'</b> · '+TABS[activeTab].rows[activeRow][1]+' · '+TABS[activeTab].rows[activeRow][2];
+
+applyTheme(theme); applyCs(cs);
+renderSidebar('scanner'); renderSeg(); renderSheet(); renderSum(); renderFmt();
+</script>
+</body>
+</html>

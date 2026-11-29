@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>扫描器</title>
+<style>/* 共享：token（纯黑白灰 + 涨跌双色）+ 基础控件 */
+:root {
+  --bg:#0b0d10; --surface:#111418; --surface2:#171b20; --panel:#0f1215; --hover:#1b2026;
+  --rule:#23282f; --rule2:#39414b; --ink:#dfe4ea; --ink2:#8b95a1; --ink3:#5a636e;
+  --up:#ff4d4f; --down:#26a69a; --accent:#dfe4ea; --accent-ink:#0b0d10; --glow:rgba(223,228,234,.08);
+  --sans:-apple-system,BlinkMacSystemFont,'Segoe UI','Microsoft YaHei','PingFang SC',sans-serif;
+  --serif:Georgia,'Times New Roman','Songti SC','STSong',serif;
+  --mono:ui-monospace,'Cascadia Code','Cascadia Mono',Consolas,'SF Mono',Menlo,monospace;
+}
+[data-theme='light'] {
+  --bg:#f6f7f8; --surface:#eceef0; --surface2:#e2e5e8; --panel:#ffffff; --hover:#e8ebee;
+  --rule:#d3d7db; --rule2:#9aa2ab; --ink:#14171a; --ink2:#59616a; --ink3:#8a929b;
+  --up:#c62828; --down:#00796b; --accent:#14171a; --accent-ink:#ffffff; --glow:rgba(20,23,26,.07);
+}
+[data-color-scheme='international'] { --up:#26a69a; --down:#ff4d4f; }
+[data-theme='light'][data-color-scheme='international'] { --up:#00796b; --down:#c62828; }
+* { box-sizing:border-box; margin:0; padding:0; }
+body { background:var(--bg); color:var(--ink); font-family:var(--sans); font-size:12px; line-height:1.45; height:100vh; overflow:hidden; -webkit-font-smoothing:antialiased; }
+.mono { font-family:var(--mono); font-variant-numeric:tabular-nums; }
+.up { color:var(--up); } .down { color:var(--down); }
+.btn { height:22px; padding:0 8px; border:1px solid var(--rule); background:transparent; color:var(--ink2);
+  cursor:pointer; font-family:var(--sans); font-size:11px; display:inline-flex; align-items:center; gap:5px; }
+.btn:hover { border-color:var(--accent); color:var(--ink); }
+.btn.on { background:var(--accent); color:var(--accent-ink); border-color:var(--accent); }
+.btn svg { width:12px; height:12px; stroke:currentColor; fill:none; stroke-width:1.4; }
+.top { height:44px; display:flex; align-items:center; gap:14px; padding:0 14px;
+  background:var(--surface); border-bottom:1px solid var(--rule); }
+.mark b { font-size:13px; letter-spacing:1.4px; text-transform:uppercase; }
+.mark span { font-size:10px; color:var(--ink3); letter-spacing:.6px; margin-left:8px; }
+.sp { flex:1; }/* 变体 C · 扫描矩阵 —— 一屏高密度大表 + 底部详情抽屉 */
+.bar { height:44px; display:flex; align-items:center; gap:12px; padding:0 12px;
+  background:var(--surface); border-bottom:1px solid var(--rule); }
+.bar .find { width:200px; height:24px; border:1px solid var(--rule); background:var(--bg);
+  color:var(--ink3); font-family:var(--mono); font-size:11px; padding:0 8px; display:flex; align-items:center; }
+.tabs { display:flex; height:38px; border-bottom:1px solid var(--rule); background:var(--surface); flex-shrink:0; }
+.tab { padding:0 14px; display:flex; align-items:center; font-size:12px; color:var(--ink3);
+  cursor:pointer; border-bottom:2px solid transparent; }
+.tab:hover { color:var(--ink2); }
+.tab.on { color:var(--ink); border-bottom-color:var(--accent); background:var(--glow); }
+.tab .c { font-family:var(--mono); font-size:10px; color:var(--ink3); margin-left:6px; }
+.grid { flex:1; overflow:auto; }
+table.scan { width:100%; border-collapse:separate; border-spacing:0; }
+table.scan thead th { position:sticky; top:0; z-index:2; background:var(--surface);
+  text-align:right; padding:6px 10px; font-size:9px; letter-spacing:.9px; color:var(--ink3);
+  text-transform:uppercase; font-weight:500; border-bottom:1px solid var(--rule2); white-space:nowrap; cursor:pointer; }
+table.scan thead th:first-child, table.scan thead th.l { text-align:left; }
+table.scan thead th:hover { color:var(--ink2); }
+table.scan tbody td { padding:0 10px; height:23px; font-family:var(--mono); font-size:11px;
+  text-align:right; border-bottom:1px solid var(--rule); white-space:nowrap; }
+table.scan tbody td.l { text-align:left; }
+table.scan tbody td.n { font-family:var(--sans); font-size:11.5px; }
+table.scan tbody tr:hover td { background:var(--hover); }
+table.scan tbody tr.on td { background:var(--glow); }
+table.scan tbody tr.on td:first-child { box-shadow:inset 2px 0 0 var(--accent); }
+.drawer { height:158px; flex-shrink:0; border-top:1px solid var(--rule2); background:var(--surface);
+  display:flex; overflow:hidden; }
+.drawer .d1 { width:240px; padding:11px 14px; border-right:1px solid var(--rule); }
+.drawer .d2 { flex:1; padding:11px 14px; border-right:1px solid var(--rule); overflow-y:auto; }
+.drawer .d3 { width:260px; padding:11px 14px; overflow-y:auto; }
+.dk { font-size:9px; letter-spacing:1.3px; color:var(--ink3); text-transform:uppercase; margin-bottom:7px; }
+.dname { font-family:var(--serif); font-size:17px; }
+.dcode { font-family:var(--mono); font-size:10px; color:var(--ink3); }
+.fbars { display:grid; grid-template-columns:repeat(3,1fr); gap:8px 18px; }
+.fb .fr { display:flex; justify-content:space-between; margin-bottom:2px; color:var(--ink2); font-size:10px; }
+.fb .fbv { font-family:var(--mono); color:var(--ink); }
+.fbar { height:3px; background:var(--rule); }
+.fbar i { display:block; height:3px; background:var(--ink2); }
+.drow { display:flex; justify-content:space-between; padding:2px 0; font-size:11px; }
+.drow .k { color:var(--ink2); } .drow .v { font-family:var(--mono); }
+.spark { display:flex; align-items:flex-end; gap:1px; height:20px; margin-top:8px; }
+.spark i { width:3px; background:var(--ink3); }</style>
+</head>
+<body>
+<header class="top">
+  <div class="mark"><b>QUANT A-SHARE</b><span>扫描器</span></div>
+  <div class="top-spacer"></div>
+  <button class="btn" id="themeBtn">主题</button>
+  <button class="btn" id="csBtn">红涨绿跌</button>
+</header>
+<div class="bar">
+  <div class="mark"><b>QUANT A-SHARE</b><span>扫描器</span></div>
+  <div class="find">搜索代码 / 名称 / 板块</div>
+  <div class="top-spacer"></div>
+  <span class="mono" style="font-size:11px;color:var(--ink2)">情绪 <b>0.94</b></span>
+  <span class="mono" style="font-size:11px;color:var(--ink2)">门控 <b>通过</b></span>
+  <span class="mono" style="font-size:11px;color:var(--ink2)">仓位 <b>64%</b></span>
+  <span class="mono" style="font-size:11px;color:var(--ink2)">夏普 <b>0.06</b></span>
+</div>
+<div class="tabs" id="tabs"></div>
+<div class="grid" id="grid"></div>
+<div class="drawer" id="drawer"></div><script>var TABS=[{t:'全市场扫描',c:'30'},{t:'热门板块',c:'8'},{t:'涨停复盘',c:'10'},{t:'龙虎榜',c:'10'},{t:'多因子',c:'2'}];
+var ROWS=[
+  ['603960','克来机电','机械设备','78.5','3.21','9.50','1.82','1284.0','2.1'],
+  ['000021','深科技','电子','76.2','-1.04','6.30','3.44','2150.0','0.8'],
+  ['002261','拓维信息','计算机','74.8','2.87','9.50','-0.52','1180.0','3.6'],
+  ['603039','全筑股份','建筑装饰','72.1','1.15','3.00','0.31','410.0','0.4'],
+  ['002651','利君股份','国防军工','70.6','-0.42','2.50','1.04','620.0','1.1'],
+  ['002872','天圣制药','医药商业','69.3','0.88','2.50','0.22','380.0','0.3'],
+  ['600280','中央商场','商业贸易','68.0','-1.76','2.50','-0.88','290.0','0.6'],
+  ['000158','常山北明','软件开发','66.4','4.52','4.30','2.10','1450.0','4.2'],
+  ['002912','中新赛克','网络安全','65.1','1.62','3.10','0.44','880.0','1.2'],
+  ['600171','上海贝岭','半导体','63.8','-2.24','2.80','-1.02','760.0','0.9']
+];
+var FB=[['量价结构',82],['资金流入',74],['题材热度',68],['技术形态',61],['估值分位',44],['机构持仓',39]];
+var tabsEl=document.getElementById('tabs'), gridEl=document.getElementById('grid'), drawerEl=document.getElementById('drawer');
+var activeTab=0, activeRow=0;
+function renderTabs(){
+  tabsEl.innerHTML='';
+  TABS.forEach(function(t,i){
+    var d=document.createElement('div'); d.className='tab'+(i===activeTab?' on':'');
+    d.textContent=t.t;
+    var c=document.createElement('span'); c.className='c'; c.textContent=t.c; d.appendChild(c);
+    d.addEventListener('click',function(){ activeTab=i; renderTabs(); renderGrid(); });
+    tabsEl.appendChild(d);
+  });
+}
+function renderGrid(){
+  gridEl.innerHTML='';
+  var tb=document.createElement('table'); tb.className='scan';
+  var thead=document.createElement('thead'); var tr=document.createElement('tr');
+  [['代码','l'],['名称','l'],['行业','l'],['评分',''],['涨跌',''],['仓位',''],['量比',''],['市值(亿)',''],['换手%','']].forEach(function(c){
+    var th=document.createElement('th'); th.className=c[1]; th.textContent=c[0]; tr.appendChild(th);
+  });
+  thead.appendChild(tr); tb.appendChild(thead);
+  var tbody=document.createElement('tbody');
+  ROWS.forEach(function(r,i){
+    var row=document.createElement('tr');
+    if (i===activeRow) row.className='on';
+    r.forEach(function(c,j){
+      var td=document.createElement('td');
+      td.className = j<3 ? (j===0?'':'n') : '';
+      td.textContent=c;
+      if (j===4) td.className = parseFloat(c)>=0 ? 'up' : 'down';
+      row.appendChild(td);
+    });
+    row.addEventListener('click',function(){ activeRow=i; renderGrid(); renderDrawer(); });
+    tbody.appendChild(row);
+  });
+  tb.appendChild(tbody); gridEl.appendChild(tb);
+}
+function renderDrawer(){
+  drawerEl.innerHTML='';
+  var r=ROWS[activeRow];
+  var d1=document.createElement('div'); d1.className='d1';
+  var k1=document.createElement('div'); k1.className='dk'; k1.textContent='选中标的'; d1.appendChild(k1);
+  var n=document.createElement('div'); n.className='dname'; n.textContent=r[1]; d1.appendChild(n);
+  var cd=document.createElement('div'); cd.className='dcode'; cd.textContent=r[0]+' · '+r[2]; d1.appendChild(cd);
+  var sp=document.createElement('div'); sp.className='spark';
+  [4,6,5,8,7,10,9,13,11,15,12,16].forEach(function(h){ var i=document.createElement('i'); i.style.height=h+'px'; sp.appendChild(i); });
+  d1.appendChild(sp); drawerEl.appendChild(d1);
+  var d2=document.createElement('div'); d2.className='d2';
+  var k2=document.createElement('div'); k2.className='dk'; k2.textContent='评分构成'; d2.appendChild(k2);
+  var fb=document.createElement('div'); fb.className='fbars';
+  FB.forEach(function(f){
+    var b=document.createElement('div'); b.className='fb';
+    var fr=document.createElement('div'); fr.className='fr';
+    var k=document.createElement('span'); k.textContent=f[0]; fr.appendChild(k);
+    var v=document.createElement('span'); v.className='fbv'; v.textContent=f[1]; fr.appendChild(v);
+    b.appendChild(fr);
+    var bar=document.createElement('div'); bar.className='fbar';
+    var i2=document.createElement('i'); i2.style.width=f[1]+'%'; bar.appendChild(i2);
+    b.appendChild(bar); fb.appendChild(b);
+  });
+  d2.appendChild(fb); drawerEl.appendChild(d2);
+  var d3=document.createElement('div'); d3.className='d3';
+  var k3=document.createElement('div'); k3.className='dk'; k3.textContent='风险标记'; d3.appendChild(k3);
+  [['ST 风险','无'],['退市','无'],['流动性','充足'],['质押','3.2%'],['拥挤度','中位']].forEach(function(p){
+    var d=document.createElement('div'); d.className='drow';
+    var k=document.createElement('span'); k.className='k'; k.textContent=p[0]; d.appendChild(k);
+    var v=document.createElement('span'); v.className='v'; v.textContent=p[1]; d.appendChild(v);
+    d3.appendChild(d);
+  });
+  drawerEl.appendChild(d3);
+}
+var THEMES=[{id:'dark',label:'深色'},{id:'light',label:'浅色'},{id:'system',label:'跟随系统'}];
+var TS={dark:'<path d="M14.2 10.4A6 6 0 018.6 4.8a6 6 0 105.6 5.6z"/>',
+  light:'<circle cx="9" cy="9" r="3.6"/><path d="M9 1.8v1.8M9 14.4v1.8M16.2 9h-1.8M3.6 9H1.8M14.1 3.9l-1.3 1.3M5.2 12.8l-1.3 1.3M14.1 14.1l-1.3-1.3M5.2 5.2L3.9 3.9"/>',
+  system:'<rect x="1.8" y="3" width="14.4" height="10" rx="1"/><path d="M6.6 16.2h4.8"/>'};
+var theme=localStorage.getItem('vCTheme')||'system';
+function applyTheme(t){ theme=t; localStorage.setItem('vCTheme',t);
+  document.documentElement.setAttribute('data-theme',t);
+  var b=document.getElementById('themeBtn');
+  var lbl=(THEMES.filter(function(x){return x.id===t;})[0]||{}).label||t;
+  b.innerHTML='<svg viewBox="0 0 18 18">'+(TS[t]||TS.system)+'</svg><span>'+lbl+'</span>';
+  b.className='btn'+(t==='system'?' on':'');
+}
+document.getElementById('themeBtn').addEventListener('click',function(){ var ids=['dark','light','system']; applyTheme(ids[(ids.indexOf(theme)+1)%ids.length]); });
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change',function(){ if(theme==='system') document.documentElement.setAttribute('data-theme','system'); });
+var cs=localStorage.getItem('vCCs')||'china';
+function applyCs(v){ cs=v; localStorage.setItem('vCCs',v); document.documentElement.setAttribute('data-color-scheme',v);
+  document.getElementById('csBtn').textContent = v==='china'?'红涨绿跌':'绿涨红跌'; }
+document.getElementById('csBtn').addEventListener('click',function(){ applyCs(cs==='china'?'international':'china'); });
+applyTheme(theme); applyCs(cs); renderTabs(); renderGrid(); renderDrawer();</script>
+</body>
+</html>
