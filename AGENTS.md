@@ -521,7 +521,7 @@ uvicorn api:app --host 127.0.0.1 --port 8000
 | `docs/audit/architecture-review-delta-2026-11-22.md` | 增量架构评审（43513e4→cc70ab1）：数据仓新域 + 上轮整改守恒复核，P1×5 + P2×6，经对抗复核 |
 | `docs/adr/` | 架构决策记录（0001–0042，编号连续，破坏点均有对应 ADR；0041 = 消息面单一真源，0042 = momentum_5 方向时间外检验） |
 | `scripts/gates/value_signal_check.py` | 价值型判据（L11 候选）：V1 消息面跨路径语义一致性（AST 硬守卫）、V2 前瞻收益唯一口径与非同期、V3 本地仓真实 IC 证据；`--selftest` 自证判红 |
-| `scripts/model_ab/audit_momentum_signal.py` / `adr0042_oos_check.py` | 价值型诊断复算脚本：V3 动量 7 项构造复核 / ADR-0042 严格时间外检验（预声明 G1–G4 门槛）；证据落 `cache/model-ab/`（gitignored） |
+| `scripts/model_ab/` | 价值型诊断与 A/B 复算脚本：`audit_momentum_signal.py`（V3 动量 7 项构造复核）、`adr0042_oos_check.py`（ADR-0042 严格时间外检验，预声明 G1–G4 门槛）、`build_samples.py` / `run_shadow.py`（45 条样本抽样与影子执行盲评）；证据落 `cache/model-ab/`（gitignored） |
 | `tests/features/test_batch_a_security.py` / `test_batch_b_gates.py` / `test_batch_c_hardening.py` | 批次 A/B/C 的机器判据（22 / 25 / 13 例） |
 | `tests/features/test_scoring_contract.py` | 评分契约 AST 守卫 + 阈值边界冻结 |
 | `tests/features/test_fund_flow_code_and_missing.py` | 资金流代码归一 + 缺失显式化判据（16 例） |
