@@ -6,6 +6,7 @@ Phase 6 第 2 批：三个重计算端点的阻塞段原样搬成同步函数，
 flag 默认 off 时是同步直调，与改造前逐字节等价（RULES §1.7 T1–T4）。
 """
 
+import pandas as pd
 from fastapi import APIRouter
 from .common import *  # noqa: F401,F403
 from lib.infra.async_offload import run_blocking
@@ -88,7 +89,7 @@ def _compute_walkforward(symbols, train_days, validation_days, step_days):
     for hist in market_data.values():
         if "date" in hist.columns:
             all_dates.update(hist["date"].tolist())
-        elif hist.index.dtype == object:
+        elif hist.index.dtype == object or pd.api.types.is_string_dtype(hist.index):
             all_dates.update(hist.index.tolist())
 
     if not market_data:
