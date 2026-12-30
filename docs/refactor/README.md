@@ -4,7 +4,7 @@
 > 目的：在动任何业务代码之前，先把「改动是否改变对外行为」变成**机器可判据**。
 > 原则：**没有尺子，「可破坏契约」等于盲改。**
 >
-> **执行期踩过的坑见 [`pitfalls.md`](pitfalls.md)**（75 条，附证据与推广判据）——
+> **执行期踩过的坑见 [`pitfalls.md`](pitfalls.md)**（条数以 `pitfalls.md` 头部「规模」行为唯一真源，附证据与推广判据）——
 > 改这块的代码前先读它，能省掉本会话里实际付出过的排查成本。
 >
 > **十把尺子**（改动是否改变对外行为 → 机器可判据）：
@@ -70,25 +70,25 @@
 | `contracts/openapi-baseline.json` | FastAPI 标准 OpenAPI 文档（给前端/网关/契约测试比对） | 同上（同一次运行一并产出） |
 | `test-duration-baseline.md` | **本地 pytest 耗时排序 + 稳定性基线**（慢用例定位与根因分析） | 人工维护 + 工具产出数据 |
 | `test-duration-baseline.json` | 上述基线的机器可读版（耗时排序 / 稳定性 min·median·max·CV） | `scripts/pytest_duration_baseline.py` |
-| `pitfalls.md` | **踩坑集**：RF-01 执行期真实踩过的 71 个坑（现象 → 根因 → 修复 → 推广），按度量/跨平台/测试/搬迁/数据/CI/工具链分七类 | 人工维护（每批收官追加） |
+| `pitfalls.md` | **踩坑集**：RF-01 执行期真实踩过的坑（条数见 `pitfalls.md` 头部）（现象 → 根因 → 修复 → 推广），按度量/跨平台/测试/搬迁/数据/CI/工具链分七类 | 人工维护（每批收官追加） |
 | `MIGRATION-GUIDE.md` | **迁移指南**：RF-01 全部破坏点（BC-01～BC-07）before/after + 迁移步骤 + 回滚方式 + Phase 7 清理路线图 + 残留扫描证据 | 人工维护（每批更新） |
 | `backtest-baseline.json` | **回测口径基线**：5 条链路的输出指纹（3 份 `check_entry` 判定序列 + 3 个回测引擎指标 + **统一入口 6 个 mode**） | `python scripts/backtest_baseline.py --capture --out docs/refactor/backtest-baseline.json` |
 | `scoring-baseline.json` | **评分对拍基线**（第 5 把尺子）：9 个评分入口 × 285 样本，「直接调旧实现」vs「经 ScoringKernel 调适配器」逐字段指纹 | `python scripts/scoring_baseline.py --capture --out docs/refactor/scoring-baseline.json` / `--check` |
 | ~~`scripts/scoring_switch_diff.py`~~ | **第 6 把尺子（P7-3 退役）**：原为评分灰度 off/on 对拍；flag 删除后 off/on 恒等 = P-54 空判据。评分数值口径由 L5 继续锁定，历史取证见 ADR-0014 | — |
-| `contracts/route-ownership.json` | **第 7 把尺子**：17 域 × 68 端点归属表（含每端点鉴权依赖数 / async） | `python scripts/route_ownership_check.py --capture` |
-| `contracts/frontend-api-paths.json` | 前端 `static/**` 实测 36 条 API 路径（原始字面量 + 规范化模板 + 来源文件） | 同上（同次 capture 一并产出） |
+| `contracts/route-ownership.json` | **第 7 把尺子**：17 域端点归属表（端点数以该 JSON `counts.endpoints` 为准）（含每端点鉴权依赖数 / async） | `python scripts/route_ownership_check.py --capture` |
+| `contracts/frontend-api-paths.json` | 前端 `static/**` 实测 API 路径（条数以该 JSON `counts` 为准）（原始字面量 + 规范化模板 + 来源文件） | 同上（同次 capture 一并产出） |
 | `scripts/route_ownership_check.py` | L7 五重校验：成员+数量 / 归属完整性 / 鉴权+async 不得减少 / 基线 diff / 契约 diff | `python scripts/route_ownership_check.py --check` |
-| `contracts/blocking-io-baseline.json` | **第 8 把尺子**：68 端点 × 阻塞符号计数基线（含 helper 展开的调用链、`other` 冻结清单、计划原阈值对照） | `python scripts/blocking_io_check.py --capture` |
+| `contracts/blocking-io-baseline.json` | **第 8 把尺子**：端点 × 阻塞符号计数基线（端点数以该 JSON `counts.endpoints` 为准）（含 helper 展开的调用链、`other` 冻结清单、计划原阈值对照） | `python scripts/blocking_io_check.py --capture` |
 | `scripts/blocking_io_check.py` | **L8 门禁**：`--check` 校验 blocking 单调下降 / offloaded 单调上升 / other 冻结 / 端点集合与 L7 一致 / async 冻结；`--selftest` 自证判红 | `python scripts/blocking_io_check.py --check` |
 | `contracts/blocking-io-recapture-evidence.json` | L8 基线**历次重建**的字段级取证（mode / 允许端点 / 前后读数 / 其余端点是否逐字段一致），历史数组不覆盖 | `--recapture` 自动追加 |
 | `scripts/offload_switch_diff.py` | **L9 门禁**：37 端点迁移（3 回测 `385e449` + 第 4 批 5 `ac427bc` + 第 5 批 5 `89fff9d` + 第 6 批 6 `3ef41c7` + 第 7 批 18 `f00a903`；锚点按 `lead_strip + body_mode`：try 体 / 无 try 剥快守卫 / try 体剥前导 await 语句）源码 AST 逐语句等价 + off/on 响应 diff（含 Streaming body+headers）+ 线程池调用自证 + 消费者登记双向对齐 | `python scripts/offload_switch_diff.py --check` |
 | `../adr/0006-phase6-blocking-io-criteria.md` | 第 6 次判据修正：绝对阈值「≤1」→ 单调下降 + 分层退出判据 | 人工维护 |
 | `../adr/0007-phase6-offload-and-locks.md` | 第 2 批决策：灰度入口 / Tier A 切换 / 共享状态加锁 / L9 / 分层重建基线 | 人工维护 |
 | `contracts/blocking-io-tier-b.json` | Tier B 逐条留痕：96 条 (端点, callee) 理由登记 + **1 个 Tier A 候选端点**显式遗留（201→168→142→125→96 / 35→30→25→19→1，第 7 批 offload 18 端点后；dashboard 转 RF-02）；0 未分类 | `python scripts/blocking_io_check.py --tier-b` |
-| `scripts/concurrency_probe.py` | **L10 门禁**：20 并发 × 3 轮 P95（批次发起计时）+ 36 条前端路径契约冻结 + 线程池自证 | `python scripts/concurrency_probe.py --check` |
+| `scripts/concurrency_probe.py` | **L10 门禁**：20 并发 × 3 轮 P95（批次发起计时）+ 前端路径契约冻结（条数以 `contracts/frontend-api-paths.json` 为准）+ 线程池自证 | `python scripts/concurrency_probe.py --check` |
 | `../adr/0008-phase6-cache-scope.md` | 第 3 批范围决策：不新增回测端点 TTL 缓存，冻结既有 `/api/scan` 缓存证据 | 人工维护 |
 | `../adr/0009-phase6-pre-close-review.md` | 压测计时口径修正、36 条路径判据修订、**收官前核验结论：Phase 6 未收官** | 人工维护 |
-| `../plans/2026-11-07-refactor-plan.md` | 分阶段重构计划本体（阶段划分、兼容策略、验证方式、退出判据） | 人工维护 |
+| `../plans/2026-11-07-refactor-plan.md` | 分阶段重构计划本体（**内部文档，不在公开仓**，公开读者无此文件） | 人工维护（内部） |
 
 ---
 

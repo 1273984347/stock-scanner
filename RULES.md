@@ -80,7 +80,7 @@
 | `README.md` | **这个项目是什么、怎么用**（人读入口） | 新人 / 用户上手 | 人主动阅读 |
 | `TODOS.md` | 要做什么、做到哪了（实时更新） | 排期时 | 按需查阅 |
 | `docs/refactor/README.md` | 尺子口径与自证记录 | 改门禁时 | 按需查阅 |
-| `docs/plans/2026-11-07-refactor-plan.md` | 重构阶段计划与逐批记录 | 了解重构全貌时 | 按需查阅 |
+| `docs/plans/2026-11-07-refactor-plan.md` | 重构阶段计划与逐批记录（内部文档，不在公开仓） | 了解重构全貌时 | 按需查阅 |
 
 > **单一真源原则**：一条约束只在一个文件完整定义，其它位置只做**链接或导入**。
 > 复制即漂移。机器判据：`python scripts/doc_structure_check.py --check`（AGENTS §7 D7）。

@@ -410,7 +410,7 @@ python scripts/kline_coverage_probe.py --strict
 ### 6.3 环境变量禁区
 
 `.env` 文件包含敏感信息，**禁止 commit**：
-`FEISHU_APP_ID` / `FEISHU_APP_SECRET` / `TUSHARE_TOKEN`（另见 §7 C5）。
+`FEISHU_APP_ID` / `FEISHU_APP_SECRET`（可选推送凭据）/ `TUSHARE_TOKEN`（另见 §7 C5）。
 
 ### 6.4 API 服务管理
 
@@ -510,7 +510,7 @@ uvicorn api:app --host 127.0.0.1 --port 8000
 | `docs/refactor/pitfalls.md` | **踩坑集**（现象→根因→修复→推广）；条数以该文件头部「规模」行为唯一真源 |
 | `docs/refactor/README.md` | 重构度量基线说明（契约/覆盖率/对拍三把尺子的口径与自证记录） |
 | `docs/refactor/contracts/` | 各尺子的基线与取证 JSON（blocking-io / route-ownership / scoring / frontend-api-paths …） |
-| `docs/plans/2026-11-07-refactor-plan.md` | RF-01 分阶段重构计划（§七 为逐批执行记录/验收/复盘） |
+| `docs/plans/2026-11-07-refactor-plan.md` | RF-01 分阶段重构计划（§七 为逐批执行记录/验收/复盘；**内部文档，不在公开仓**） |
 | `docs/audit/security-performance-review-2026-11-14.md` | 全仓安全/性能审查：2 条 P0 + 12 条 P1 + 15 条 P2 |
 | `docs/audit/architecture-review-2026-11-20.md` | 全仓架构评审：P0×4 + P1/P2 + 扩展性上限 |
 | `docs/audit/architecture-review-delta-2026-11-22.md` | 增量架构评审（43513e4→cc70ab1）：数据仓新域 + 上轮整改守恒复核，P1×5 + P2×6，经对抗复核 |

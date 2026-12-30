@@ -1,7 +1,7 @@
 # HANDOVER
 
 > 接手顺序：本文件 → `AGENTS.md`（AI 行为真源）→ `TODOS.md`（任务台账）。
-> 最近更新：2026-11-26 18:05。
+> 最近更新：2026-12-31（台账补账）。
 
 ## 当前状态
 
@@ -14,7 +14,8 @@
   `data/` 导出与本地备份
 - CI：GitHub Actions，`push` / `pull_request` / `workflow_dispatch`，三平台 × Python 3.12；
   最近 run `45799831564` 三平台全绿
-- 本地工作区：`D:/stock-scanner`，`master` 与 `origin/master` 同步，HEAD `423b4cb`
+- 本地工作区：`D:/stock-scanner`（其未提交状态以本机 `git status` 为准，本文不登记 HEAD，
+  避免台账数字漂移；公开仓 master 最近合并见「最近变更」）
 
 ## 关键约定
 
@@ -26,13 +27,12 @@
 
 ## 下一步
 
-1. fundflow 359 只上游缺口与 blocks 750 只陈旧项待核
-2. 保持公开仓 CI 全绿；新增提交继续走 push/PR 自动门禁
-2. 鉴权态回归已就绪：默认 CI 跑 fake CLI 解析路径；真实网络需
-   `WESTOCK_GO_AUTH_TEST=1 python -m pytest tests/test_westock_six_categories.py -q`
-3. 公开仓 CI 首周观察；失败按根因修，不压基线
+- 任务状态以 `TODOS.md` 为唯一台账，本节不重复登记（避免双台账漂移）。
 
 ## 最近变更（摘要）
+
+- 2026-12-30：PR #14 合并（`51737e3`）——2027 全年休市与港股通额外暂停（`d722c2f`）
+- 2026-12-30：Dependabot PR #13 合并（`e9ba093`）——16 个 patch/minor 依赖更新（`d3d0a90`）
 
 - 2026-11-26：north/south 强制重抓并重建完成；四类数据刷新闭环，剩余缺口登记在清单
 - 2026-11-26：blocks/financial/fundflow 已刷新；north/south 强制重抓进行中；缺口已登记

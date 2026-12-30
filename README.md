@@ -31,7 +31,7 @@ pip install -r requirements.txt
 | 变量 | 说明 | 必需 |
 |:---|:---|:---|
 | `API_SECRET_KEY` | API 认证密钥（随机值，勿照抄示例） | API 模式必需 |
-| `FEISHU_APP_ID` / `FEISHU_APP_SECRET` | 飞书应用凭据 | 推送必需 |
+| `FEISHU_APP_ID` / `FEISHU_APP_SECRET` | 飞书应用凭据（可选推送，未配置时推送降级为空） | 否 |
 | `TUSHARE_TOKEN` | Tushare Token | Tushare 数据源必需 |
 | `TDX_DATA_PATH` | 本地通达信 vipdoc 目录（历史日线/板块） | 否 |
 | `ALLOW_MULTI_WORKER` | 显式置 1 才允许多 worker（默认单 worker） | 否 |
