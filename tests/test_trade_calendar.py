@@ -300,3 +300,87 @@ def test_preheat_failure_returns_health_without_raise(monkeypatch):
     health = trade_calendar.preheat()
     assert health["cached_days"] == 0
     assert health["refresh_cooldown_until_monotonic"] > 0, "失败必须进入冷却"
+
+
+# ---- 2027 全年休市覆盖层（上交所 2026-12-23 公布安排）----
+
+# A 股 2027 节假日工作日休市（周末日期由周末短路覆盖，另行断言）
+_A_SHARE_2027_WEEKDAY_HOLIDAYS = [
+    date(2027, 1, 1),                                     # 元旦
+    date(2027, 2, 5), date(2027, 2, 8), date(2027, 2, 9),
+    date(2027, 2, 10), date(2027, 2, 11), date(2027, 2, 12),  # 春节
+    date(2027, 4, 5),                                     # 清明
+    date(2027, 5, 3), date(2027, 5, 4), date(2027, 5, 5),  # 劳动节
+    date(2027, 6, 9),                                     # 端午
+    date(2027, 9, 15),                                    # 中秋
+    date(2027, 10, 1), date(2027, 10, 4), date(2027, 10, 5),
+    date(2027, 10, 6), date(2027, 10, 7),                 # 国庆
+]
+
+
+def test_2027_a_share_holidays_non_trading_without_fetch():
+    """已公布休市日在缓存缺失/未覆盖时也不得退化误判，且不触网。"""
+    fetch = MagicMock(side_effect=AssertionError("休市覆盖层短路后不得触网"))
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(trade_calendar, "_fetch_trade_days", fetch)
+        for d in _A_SHARE_2027_WEEKDAY_HOLIDAYS:
+            assert trade_calendar.is_trading_day(d) is False, d
+            assert trade_calendar.is_stock_connect_trading_day(d) is False, d
+    fetch.assert_not_called()
+
+
+def test_2027_adjusted_weekend_workdays_non_trading():
+    """调休上班日不开市：5/8（六）、9/26（日）、10/9（六）为周末休市。"""
+    for d in (date(2027, 5, 8), date(2027, 9, 26), date(2027, 10, 9)):
+        assert trade_calendar.is_trading_day(d) is False, d
+        assert trade_calendar.is_stock_connect_trading_day(d) is False, d
+
+
+def test_2027_holiday_set_matches_announced_ranges():
+    """覆盖层集合与公告区间逐日一致（含落在周末的节假日日期）。"""
+    expected = set()
+    for start, end in [
+        (date(2027, 1, 1), date(2027, 1, 3)),
+        (date(2027, 2, 5), date(2027, 2, 13)),
+        (date(2027, 4, 3), date(2027, 4, 5)),
+        (date(2027, 5, 1), date(2027, 5, 5)),
+        (date(2027, 6, 9), date(2027, 6, 9)),
+        (date(2027, 9, 15), date(2027, 9, 15)),
+        (date(2027, 10, 1), date(2027, 10, 7)),
+    ]:
+        cur = start
+        while cur <= end:
+            expected.add(cur)
+            cur = date.fromordinal(cur.toordinal() + 1)
+    assert trade_calendar.A_SHARE_HOLIDAYS_2027 == expected
+
+
+def test_2027_stock_connect_extra_pauses_a_share_still_trades():
+    """港股通额外暂停日：港股通关、A 股照常（两层不互套）。"""
+    extra = [
+        date(2027, 3, 26), date(2027, 3, 29),   # 耶稣受难节/复活节
+        date(2027, 5, 13),                       # 佛诞日
+        date(2027, 7, 1),                        # 特区成立纪念日
+        date(2027, 9, 16),                       # 中秋顺延
+        date(2027, 10, 8),                       # 国庆/重阳顺延
+        date(2027, 12, 27),                      # 圣诞
+    ]
+    # 种缓存把这些日子登记为 A 股交易日（覆盖到年末），判定不触网
+    _seed_cache([d.isoformat() for d in extra] + ["2027-12-31"])
+    fetch = MagicMock(side_effect=AssertionError("缓存覆盖时不得刷网"))
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(trade_calendar, "_fetch_trade_days", fetch)
+        for d in extra:
+            assert trade_calendar.is_trading_day(d) is True, d
+            assert trade_calendar.is_stock_connect_trading_day(d) is False, d
+    fetch.assert_not_called()
+
+
+def test_2027_stock_connect_half_day_pauses():
+    """半日暂停：12/24、12/31 下午暂停，上午照常——日期粒度仍交易。"""
+    _seed_cache(["2027-12-24", "2027-12-31"])
+    for d in (date(2027, 12, 24), date(2027, 12, 31)):
+        assert trade_calendar.is_stock_connect_half_day_pause(d) is True, d
+        assert trade_calendar.is_trading_day(d) is True, d
+        assert trade_calendar.is_stock_connect_trading_day(d) is True, d
+    assert trade_calendar.is_stock_connect_half_day_pause(date(2027, 12, 23)) is False
