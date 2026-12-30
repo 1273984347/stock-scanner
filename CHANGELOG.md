@@ -11,6 +11,8 @@
   合并提交 `51737e3`）。
 - Changed：16 个 patch/minor 依赖更新（Dependabot PR #13，提交 `d3d0a90`，
   合并提交 `e9ba093`）。
+- Removed：内部台账 TODOS / HANDOVER 移出公开仓，改存私有仓
+  `stock-scanner-private` 的 ledger/；公开仓只保留必要可公开内容。
 
 ### Added
 

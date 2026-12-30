@@ -1,8 +1,8 @@
 # Roadmap
 
-> 非承诺路线图，按实际优先级调整；完成项进 `CHANGELOG.md`，任务台账见 `TODOS.md`。
+> 非承诺路线图，按实际优先级调整；完成项进 `CHANGELOG.md`，任务台账见私有仓 `stock-scanner-private` 的 ledger（内部文档，不在公开仓）。
 
-> 当前批次任务以 `TODOS.md` 为唯一台账，本文件只记方向（Next / Later），
+> 当前批次任务以私有仓 ledger 为唯一台账，本文件只记方向（Next / Later），
 > 不重复登记进行中任务，避免双台账漂移。
 
 ## Next（下一阶段）
