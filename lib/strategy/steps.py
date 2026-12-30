@@ -226,9 +226,15 @@ def compute_4d_dimensions(code: str, factors: Dict,
     except Exception as e:
         logger.debug(f"[steps] 资金流评分失败 [{code}]: {e}")
 
-    news_sig = {"major_positive": False, "institutional_buy": False,
-                 "no_negative": True, "earnings_positive": False}
-    news_score = score_news(**news_sig)
+    # ADR-0041：消息面唯一真源 = get_news_signals + score_news，与 strategies 路径同构
+    news_sig = get_news_signals(code)
+    news_score = score_news(
+        major_positive=news_sig["major_positive"],
+        institutional_buy=news_sig["institutional_buy"],
+        industry_policy=news_sig.get("industry_policy", False),
+        no_negative=news_sig["no_negative"],
+        earnings_positive=news_sig["earnings_positive"],
+    )
 
     return {
         "fundamental": fund_score,

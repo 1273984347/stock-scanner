@@ -321,8 +321,9 @@ def run_score_mode(code, data_source="akshare"):
         (4 if vol_ratio > 1.5 else 2 if vol_ratio > 1.0 else 0) + 3
     ))
 
-    # 消息面：用默认值（无新闻数据源时）
-    news_score = 5.0
+    # ADR-0041：消息面唯一真源 = get_news_signals + score_news，禁常数假中性
+    from lib.data.news_signal import get_news_signals
+    news_score = score_news(**get_news_signals(code))
 
     # 综合评分
     final = score_4d(fund_score, cap_score, news_score, tech_score)
