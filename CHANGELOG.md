@@ -5,6 +5,15 @@
 
 ## [Unreleased]
 
+### 2026-12-30 合并入账
+
+- Added：2027 全年休市与港股通额外暂停日历（PR #14，提交 `d722c2f`，
+  合并提交 `51737e3`）。
+- Changed：16 个 patch/minor 依赖更新（Dependabot PR #13，提交 `d3d0a90`，
+  合并提交 `e9ba093`）。
+- Removed：内部台账 TODOS / HANDOVER 移出公开仓，改存私有仓
+  `stock-scanner-private` 的 ledger/；公开仓只保留必要可公开内容。
+
 ### Added
 
 - 开源协作配套：`.github/ISSUE_TEMPLATE/`（bug 报告 / 功能建议 / 联系入口）、

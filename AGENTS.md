@@ -14,8 +14,8 @@
 1. **先读本文件的对应章节**，再改代码；改动涉及 `lib/`、`tests/`、CI 前先读
    `docs/refactor/pitfalls.md`（按症状查）。
 2. **提交前必跑 §4 的 L0–L10 分层门禁，不可跳级**；门禁与 pytest **必须串行**。
-3. **动手前先登记**：改动属新批次时按 §5 的 Task 流程建任务；跨会话接手先看
-   `TODOS.md` 与 `docs/refactor/contracts/` 的最新读数。
+3. **动手前先登记**：改动属新批次时按 §5 的 Task 流程建任务；跨会话接手先看私有仓 `stock-scanner-private` 的 ledger 台账（内部文档，不在公开仓）
+   与 `docs/refactor/contracts/` 的最新读数。
 
 ---
 
@@ -410,7 +410,7 @@ python scripts/kline_coverage_probe.py --strict
 ### 6.3 环境变量禁区
 
 `.env` 文件包含敏感信息，**禁止 commit**：
-`FEISHU_APP_ID` / `FEISHU_APP_SECRET` / `TUSHARE_TOKEN`（另见 §7 C5）。
+`FEISHU_APP_ID` / `FEISHU_APP_SECRET`（可选推送凭据）/ `TUSHARE_TOKEN`（另见 §7 C5）。
 
 ### 6.4 API 服务管理
 
@@ -441,7 +441,7 @@ uvicorn api:app --host 127.0.0.1 --port 8000
 | C3 | **提交信息用中文**，格式 `<type>(<scope>): <说明>`，破坏性/目录级改动追加 `[skip ci]` | |
 | C4 | **新增独立文档必须挂三处索引**：① 同目录 README 的目录内容表 ② 主计划文档对应章节 ③ **本文件 §8 关键文件索引**（CLAUDE.md 关键文件表已并入此处） | 只建文件不挂索引 = 没人找得到 |
 | C5 | **`.env` 禁止 commit**；内容哈希写进版本化文件会触发 gitleaks（需精确 regex allowlist） | pitfalls P-44 |
-| C6 | **删除已完成的功能模块须同步 `TODOS.md`**（`[x]` → `[~]` 并注明移除日期与原因） | 避免台账与代码脱节 |
+| C6 | **删除已完成的功能模块须同步私有仓 ledger 台账**（`[x]` → `[~]` 并注明移除日期与原因） | 避免台账与代码脱节 |
 | D7 | **文档分层单一真源**：每类内容只在一个文件完整定义，其它位置只做链接/导入。AI 行为约束 ⇒ `AGENTS.md`（本文件）；例外机制 ⇒ `RULES.md`；人读入口 ⇒ `README.md`；经验 ⇒ `docs/refactor/pitfalls.md`。**禁止把同一段规约复制到两个文件** —— 复制即漂移。机器判据：`python scripts/gates/doc_structure_check.py --check` | 两份副本必然漂移；用户会分不清哪条规则在生效 |
 
 ### 7.1 Git 提交节奏
@@ -510,7 +510,7 @@ uvicorn api:app --host 127.0.0.1 --port 8000
 | `docs/refactor/pitfalls.md` | **踩坑集**（现象→根因→修复→推广）；条数以该文件头部「规模」行为唯一真源 |
 | `docs/refactor/README.md` | 重构度量基线说明（契约/覆盖率/对拍三把尺子的口径与自证记录） |
 | `docs/refactor/contracts/` | 各尺子的基线与取证 JSON（blocking-io / route-ownership / scoring / frontend-api-paths …） |
-| `docs/plans/2026-11-07-refactor-plan.md` | RF-01 分阶段重构计划（§七 为逐批执行记录/验收/复盘） |
+| `docs/plans/2026-11-07-refactor-plan.md` | RF-01 分阶段重构计划（§七 为逐批执行记录/验收/复盘；**内部文档，不在公开仓**） |
 | `docs/audit/security-performance-review-2026-11-14.md` | 全仓安全/性能审查：2 条 P0 + 12 条 P1 + 15 条 P2 |
 | `docs/audit/architecture-review-2026-11-20.md` | 全仓架构评审：P0×4 + P1/P2 + 扩展性上限 |
 | `docs/audit/architecture-review-delta-2026-11-22.md` | 增量架构评审（43513e4→cc70ab1）：数据仓新域 + 上轮整改守恒复核，P1×5 + P2×6，经对抗复核 |
