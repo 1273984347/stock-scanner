@@ -30,6 +30,62 @@ import pandas as pd
 
 logger = logging.getLogger(__name__)
 
+
+# ---------------------------------------------------------------------------
+# 2027 年已公布休市安排（显式覆盖层）
+#
+# 来源：上海证券交易所 2026-12-23《2027 年部分节假日休市安排》
+# （上证函〔2026〕4229 号）与同日《2027 年沪港通下港股通交易日安排》
+# （中投信〔2026〕70 号）。新浪日历缓存未覆盖 2027 年时 is_trading_day
+# 会退化为「仅跳过周末」，节假日工作日将被误判为交易日；本覆盖层在
+# 缓存/刷取之前短路已公布休市日，退化路径也不再误判。日期以交易所
+# 公布为准，不自行推算调休：5/8（六）、9/26（日）、10/9（六）为周末
+# 休市（调休上班日不开市），由周末短路覆盖，测试锁死。
+# ---------------------------------------------------------------------------
+
+def _closed_range(start: date, end: date) -> Set[date]:
+    days = set()
+    cur = start
+    while cur <= end:
+        days.add(cur)
+        cur = date.fromordinal(cur.toordinal() + 1)
+    return days
+
+
+# A 股 2027 全年休市（节假日期间，含落在周末的日期，与公告区间一致）
+A_SHARE_HOLIDAYS_2027: Set[date] = frozenset().union(
+    _closed_range(date(2027, 1, 1), date(2027, 1, 3)),    # 元旦
+    _closed_range(date(2027, 2, 5), date(2027, 2, 13)),   # 春节
+    _closed_range(date(2027, 4, 3), date(2027, 4, 5)),    # 清明节
+    _closed_range(date(2027, 5, 1), date(2027, 5, 5)),    # 劳动节
+    _closed_range(date(2027, 6, 9), date(2027, 6, 9)),    # 端午节
+    _closed_range(date(2027, 9, 15), date(2027, 9, 15)),  # 中秋节
+    _closed_range(date(2027, 10, 1), date(2027, 10, 7)),  # 国庆节
+)
+
+# 已公布休市覆盖层（按年增补；A 股判定只吃这一层，不吃港股通暂停）
+KNOWN_A_SHARE_HOLIDAYS: Set[date] = frozenset(A_SHARE_HOLIDAYS_2027)
+
+# 港股通在 A 股交易日额外全天暂停（香港假期，与 A 股休市分开建模，
+# 绝不套用到 A 股扫描）：耶稣受难节/复活节 3/26、3/29（3/27-28 为周末），
+# 佛诞日 5/13，特区成立纪念日 7/1，中秋顺延 9/16，国庆/重阳顺延 10/8，
+# 圣诞 12/27（12/25-26 为周末）。
+STOCK_CONNECT_EXTRA_CLOSED_2027: Set[date] = frozenset({
+    date(2027, 3, 26), date(2027, 3, 29),
+    date(2027, 5, 13),
+    date(2027, 7, 1),
+    date(2027, 9, 16),
+    date(2027, 10, 8),
+    date(2027, 12, 27),
+})
+
+# 港股通半日暂停（下午不提供服务，上午照常）：圣诞前夕 12/24、新年前夕
+# 12/31。日期粒度判定仍为交易日，调用方需区分时段时查此集合。
+STOCK_CONNECT_HALF_DAY_PAUSES_2027: Set[date] = frozenset({
+    date(2027, 12, 24),
+    date(2027, 12, 31),
+})
+
 # 挂起守卫：新浪日历接口无显式超时承诺，照 ADR-0019 模式 daemon 线程 join。
 _CALENDAR_FETCH_TIMEOUT_S = 15.0
 # 刷取失败后的进程内冷却，冷却期内不再打网（ADR-0018 负路径标记同型）。
@@ -153,6 +209,8 @@ def is_trading_day(d: Optional[date] = None) -> bool:
     target = d or date.today()
     if target.weekday() >= 5:
         return False
+    if target in KNOWN_A_SHARE_HOLIDAYS:
+        return False
 
     with _lock:
         if _trade_days is None:
@@ -202,3 +260,24 @@ def preheat() -> dict:
         _load_from_disk()
         _refresh_locked()
     return calendar_health()
+
+
+def is_stock_connect_trading_day(d: Optional[date] = None) -> bool:
+    """判断 ``d``（默认今天）港股通是否提供服务（全天口径）。
+
+    港股通在 A 股交易日提供服务，另有香港假期额外暂停——两层分开：
+    A 股休市日港股通必然暂停；港股通额外暂停日 A 股照常交易，
+    本函数只影响港股通判定，不改变 is_trading_day。
+    半日暂停日（STOCK_CONNECT_HALF_DAY_PAUSES_2027）上午照常，
+    日期粒度返回 True，时段区分由调用方查半日集合。
+    """
+    target = d or date.today()
+    if target in STOCK_CONNECT_EXTRA_CLOSED_2027:
+        return False
+    return is_trading_day(target)
+
+
+def is_stock_connect_half_day_pause(d: Optional[date] = None) -> bool:
+    """判断 ``d`` 是否为港股通半日暂停日（下午不提供服务）。"""
+    target = d or date.today()
+    return target in STOCK_CONNECT_HALF_DAY_PAUSES_2027
