@@ -52,7 +52,7 @@ stock-scanner/
 | D1 | **`lib/` 根目录不得再放业务模块** —— 业务代码一律进 8 个子包 | 2026-11-07 前 `lib/` 根平铺 126 个模块，新增模块无处安放 |
 | D2 | **每个子包必须有 `__init__.py`**，且写明本包职责一句话 | 无 `__init__.py` 在部分导入路径下不可靠；职责缺失导致归属漂移 |
 | D3 | **新增模块前先查归属**（下表 1.3），确无归属再新开包并在本文件登记 | 避免 8 个包各自长成第二个 `lib/` |
-| D4 | **`cache/`、`dist/`、`logs/`、`node_modules/` 一律 gitignored** | 构建产物与运行时状态不应进版本库 |
+| D4 | **`cache/`、`dist/`、`logs/`、`node_modules/`、`data/store/*` 一律 gitignored** | 构建产物与运行时状态（含 `data/store/manifest.json`）不应进版本库；被跟踪会与 pre-commit stash 冲突（P-153） |
 | D5 | **根目录不得新增散落脚本** —— 工具进 `scripts/`，前端进 `static/` | 根目录每多一个文件，找它的人就要多翻一次 |
 | D6 | **删除目录前先确认三态**：git 跟踪 / gitignore / untracked | 见 `docs/refactor/pitfalls.md` P-48 |
 

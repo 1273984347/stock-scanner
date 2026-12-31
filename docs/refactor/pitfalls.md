@@ -2,7 +2,7 @@
 
 > **来源**：2026-11-07 RF-01 分阶段重构（Phase 0 → Phase 3）的真实执行过程。
 > **范围**：只收录**本项目实际踩到过**的坑，每条都带可复算证据；不含"可能会踩"的泛泛而谈。
-> **规模**：**152 个编号（P-01～P-152）**，分十三类；其中 150 条有独立正文条目，
+> **规模**：**153 个编号（P-01～P-153）**，分十三类；其中 151 条有独立正文条目，
 > P-62～P-65 仅见于下方「一句话索引」（既有状态，append-only 不补写）。
 > **本行是当前编号数的唯一真源**：其它文档一律引用本行，不硬编码数字；
 > 文末「文档状态」里的历史「共 N 条」是当时的取证记录，按 append-only 保留。
@@ -3917,3 +3917,23 @@ for ubuntu26.04-x64 with Playwright 1.60.0`。本地 13/13 全绿掩盖了这个
 且基线重建只能在门禁执行环境（CI）做。自动化路径：① 机器判据
 `coverage_baseline.py --strict-uncovered` + CI `Coverage baseline gate` +
 `tests/test_coverage_baseline_strict.py`；② 上提 AGENTS §4.2。
+
+### P-153 · 被 git 跟踪的运行时状态文件破坏 pre-push：manifest 与 pre-commit stash 冲突
+
+**现象**：2026-12-31 推送 `7d38690` 等提交时，pre-push 的 `l1-quick-before-push` 反复报
+`Failed - files were modified by this hook`，但 L1 本身 `1891 passed / 6 skipped` 全绿；
+伴随 `[WARNING] Stashed changes conflicted with hook auto-fixes... Rolling back fixes...`。
+
+**根因**：`data/store/manifest.json` 是 ADR-0033 下的运行时新鲜度状态，后台 `data_sync`
+持续改写它，却因 `.gitignore:64` 的 `!data/store/manifest.json` 否定规则被 git 跟踪。
+pre-commit 在执行约 5 分钟 L1 前 stash 该未暂存改动，L1 期间后台与测试再次写入 ⇒ 还原冲突，
+误判「hook 修改了文件」。本地 `.git/info/exclude` 的排除被 `.gitignore` 的 `!` 反向覆盖。
+
+**修复（根因）**：`git rm --cached data/store/manifest.json` 解除跟踪，并删除 `.gitignore`
+的 `!data/store/manifest.json` 否定规则使 `data/store/*` 完整忽略；本地文件保留供
+`data_sync --verify` 对账。推送在干净临时 worktree 中经同一 pre-push 钩子完成（未用
+`--no-verify`、未跳过钩子）。
+
+**推广**：运行时可变状态（新鲜度/锁/缓存/manifest）禁止纳入 git 跟踪；只做
+`git rm --cached` 而不移除 `.gitignore` 里的 `!` 否定规则属于补丁，下次仍会复发。
+自动化路径：① 机器判据 `.gitignore` 排除规则 + `.git/info/exclude`；② 上提 AGENTS §1.2 D4。
