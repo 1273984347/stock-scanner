@@ -156,7 +156,7 @@ def normalize_kline(df: pd.DataFrame) -> pd.DataFrame:
 
     out = out[KLINE_COLUMNS].copy()
     if "date" in out.columns:
-        out["date"] = pd.to_datetime(out["date"], errors="coerce")
+        out["date"] = pd.to_datetime(out["date"], errors="coerce").astype("datetime64[ns]")
     for col in ("open", "high", "low", "close", "volume"):
         out[col] = pd.to_numeric(out[col], errors="coerce")
     return out
