@@ -588,7 +588,9 @@ def check(base: dict, cur: dict) -> int:
             ok = False
             continue
         if not b.get("ok"):
-            print(f"[WARN] chain {name}: baseline itself failed -> skip")
+            # 基线自身失败链永久免检 = 空判据（first-principles-review §5.3 / P-10）
+            print(f"[FAIL] chain {name}: baseline itself failed -> invalid baseline: {b.get('error')}")
+            ok = False
             continue
         if not c.get("ok"):
             print(f"[FAIL] chain {name}: current run failed: {c.get('error')}")
@@ -646,13 +648,17 @@ def main(argv=None) -> int:
 
     if args.capture:
         cur = capture()
+        n_ok = sum(1 for c in cur["chains"].values() if c.get("ok"))
+        if n_ok != len(cur["chains"]):
+            # 失败链不得固化为基线（否则 --check 永远只能跳过它）
+            print(f"[FAIL] capture aborted: {n_ok}/{len(cur['chains'])} chains ok")
+            for name, c in cur["chains"].items():
+                if not c.get("ok"):
+                    print(f"       - {name}: {c.get('error')}")
+            return 1
         out_path.parent.mkdir(parents=True, exist_ok=True)
         out_path.write_text(json.dumps(cur, ensure_ascii=False, indent=1), encoding="utf-8")
-        n_ok = sum(1 for c in cur["chains"].values() if c.get("ok"))
         print(f"[OK] baseline written: {out_path}  ({n_ok}/{len(cur['chains'])} chains ok)")
-        for name, c in cur["chains"].items():
-            if not c.get("ok"):
-                print(f"     [WARN] chain {name} failed: {c.get('error')}")
         return 0
 
     if args.check:

@@ -42,5 +42,6 @@ def test_import_module(modname):
     except SyntaxError as e:
         pytest.fail(f"{modname} 有 SyntaxError: {e}")
     except Exception as e:
-        # 其他异常 (如 config 缺失) 不阻塞
-        pytest.skip(f"{modname} import 跳过: {e}")
+        # 除已登记的可选依赖外，任何 import 期异常均为真实缺陷（坑表 P-20 / P-10）：
+        # 静默 skip 会让死模块长期潜伏在 CI 绿灯下。
+        pytest.fail(f"{modname} import 抛未预期异常 {type(e).__name__}: {e}")

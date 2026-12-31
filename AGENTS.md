@@ -304,6 +304,9 @@ python scripts/kline_coverage_probe.py --strict
   `gates` 与 `e2e` 为 Ubuntu 独立 job；`workflow_dispatch` 才展开 3.10/3.11 兼容矩阵
 - 本地浏览器判据：`npm run test:e2e`（静态文件服务 + `mockApi.ts`，不依赖真实行情/扫描）
 - 提交前按 §4.1 串行跑 L0–L10 与浏览器判据；不再引用已删除的 `scripts/ci_sim.py`
+- `gates` job 覆盖 L2/L3/L4/L5/L7/L8/L9/L10 + `dep_direction` + `doc_structure` +
+  `value_signal_check --check --selftest`（2026-12-31 补齐，坑表 P-154；
+  追加到现有单 Ubuntu job，不新增 job，控制 Actions 额度 P-40）
 
 ### 4.4 改动前必须做的事
 

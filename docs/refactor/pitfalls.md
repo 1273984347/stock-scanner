@@ -2,7 +2,7 @@
 
 > **来源**：2026-11-07 RF-01 分阶段重构（Phase 0 → Phase 3）的真实执行过程。
 > **范围**：只收录**本项目实际踩到过**的坑，每条都带可复算证据；不含"可能会踩"的泛泛而谈。
-> **规模**：**153 个编号（P-01～P-153）**，分十三类；其中 151 条有独立正文条目，
+> **规模**：**154 个编号（P-01～P-154）**，分十三类；其中 152 条有独立正文条目，
 > P-62～P-65 仅见于下方「一句话索引」（既有状态，append-only 不补写）。
 > **本行是当前编号数的唯一真源**：其它文档一律引用本行，不硬编码数字；
 > 文末「文档状态」里的历史「共 N 条」是当时的取证记录，按 append-only 保留。
@@ -3937,3 +3937,24 @@ pre-commit 在执行约 5 分钟 L1 前 stash 该未暂存改动，L1 期间后�
 **推广**：运行时可变状态（新鲜度/锁/缓存/manifest）禁止纳入 git 跟踪；只做
 `git rm --cached` 而不移除 `.gitignore` 里的 `!` 否定规则属于补丁，下次仍会复发。
 自动化路径：① 机器判据 `.gitignore` 排除规则 + `.git/info/exclude`；② 上提 AGENTS §1.2 D4。
+
+### P-154 · 三处空判据同源复发：基线失败链免检、导入测试吞异常、CI 视野不全
+
+**现象**：`docs/audit/first-principles-review-2026-11-29.md` §5.3 指出三条 P1：
+① `scripts/gates/backtest_baseline.py:590` 基线自身失败链 `[WARN] ... -> skip` 后整体仍 PASS；
+② `tests/test_import_all.py:44-46` 除 `ImportError`/`SyntaxError` 外一律 `pytest.skip`，
+运行时导入错误被静默放过；③ CI `gates` job 只跑 L2/L3/L4/L5/L7/L8，
+L9/L10/`dep_direction`/`doc_structure`/`value_signal` 只在本机或 pre-push 跑。
+
+**根因**：三处都是「判据只覆盖它看得见/愿意承认的部分」——用 WARN/skip 把无法解释的失败
+降级为绿，或把门禁留在 CI 视野之外，使依赖升级 PR 的绿灯半盲（与 P-10/P-20/P-51/P-56/P-90 同族）。
+
+**修复（根因）**：`backtest_baseline.py` 的 `--check` 对基线失败链判红、`--capture`
+遇失败链中止且不写基线；`test_import_all.py` 泛异常改 `pytest.fail`（保留已登记可选依赖
+`portalocker`/`fcntl` 的 skip）；`.github/workflows/test.yml` 现有 `gates` job 追加
+L9/L10/`dep_direction`/`doc_structure`/`value_signal_check`，不新增 job（P-40）。
+新增 `tests/test_backtest_baseline_no_skip.py` 3 条自证判红。
+
+**推广**：WARN 与 skip 不是判据，CI 未执行的门禁等于不存在；新门禁必须同时进 CI 且自证能判红。
+自动化路径：① 机器判据 `tests/test_backtest_baseline_no_skip.py` +
+`.github/workflows/test.yml` gates job；② 上提 AGENTS §4.3。
