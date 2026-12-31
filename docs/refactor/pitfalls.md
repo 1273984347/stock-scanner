@@ -2,7 +2,7 @@
 
 > **来源**：2026-11-07 RF-01 分阶段重构（Phase 0 → Phase 3）的真实执行过程。
 > **范围**：只收录**本项目实际踩到过**的坑，每条都带可复算证据；不含"可能会踩"的泛泛而谈。
-> **规模**：**151 个编号（P-01～P-151）**，分十三类；其中 149 条有独立正文条目，
+> **规模**：**152 个编号（P-01～P-152）**，分十三类；其中 150 条有独立正文条目，
 > P-62～P-65 仅见于下方「一句话索引」（既有状态，append-only 不补写）。
 > **本行是当前编号数的唯一真源**：其它文档一律引用本行，不硬编码数字；
 > 文末「文档状态」里的历史「共 N 条」是当时的取证记录，按 append-only 保留。
@@ -3895,3 +3895,25 @@ for ubuntu26.04-x64 with Playwright 1.60.0`。本地 13/13 全绿掩盖了这个
 **推广**：CI 新增浏览器 job 时，锁文件版本必须与 `runner OS` 的支持矩阵同步核对；
 "本地绿"不能替代 CI 实跑。自动化路径：① CI `e2e` job 的 `Install Chromium` 步骤；
 ② 上提 AGENTS §4.1 的 `npm run test:e2e` 验收项。
+
+### P-152 · 覆盖率基线未在 CI 重建致 55 模块静默盲区：WARN 不是判据
+
+**现象**：2026-12-31 CI run `52891055708` 三平台全绿，但 `Coverage baseline gate` 持续
+`[WARN] 55 module(s) have NO baseline entry -> not gated`。基线
+`docs/refactor/coverage-baseline.json` 停在 2026-11-06（132 模块），CI `--cov` 已扩到
+180 模块（新增 `backtest/*` 等 55 个），另有 7 个已搬移/删除模块残留；整个 `backtest/`
+的覆盖率回归不会被判红。
+
+**根因**：`coverage_baseline.py::do_check` 对基线缺失模块仅收集 `uncovered` 并 WARN，
+不返回失败；基线建立后 CI 扩大采集范围却未在 CI 环境按新模块集重建。本地产物与 CI
+差 1.25pp、单模块差 8.95pp，用本地数字重建会把跨环境误差固化进基线。
+
+**修复（根因）**：从 CI 三平台 artifact 各自 `--update` 重建基线（G4 取证：两次独立重建
+`platforms` 子树 SHA256 一致；125 个既有模块 54 升 / 66 平 / 5 轻降均 < −2.0pp；
+55 新增入基线、7 遗留自然移除）；新增 `--strict-uncovered` 把盲区升级为硬判红，CI
+`Coverage baseline gate` 启用；`tests/test_coverage_baseline_strict.py` 自证会判红。
+
+**推广**：「WARN 盲区」与「无判据」等价；任何门禁对「未被基线图覆盖的新成员」必须能判红，
+且基线重建只能在门禁执行环境（CI）做。自动化路径：① 机器判据
+`coverage_baseline.py --strict-uncovered` + CI `Coverage baseline gate` +
+`tests/test_coverage_baseline_strict.py`；② 上提 AGENTS §4.2。

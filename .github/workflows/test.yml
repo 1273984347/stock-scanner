@@ -177,8 +177,10 @@ jobs:
         # 按平台与自己的历史基线比对（分支覆盖在三平台本就不同，
         # 单一阈值硬卡必然误判）。该平台尚无基线时只报告不阻断。
         # ⚠️ 平台相关，**刻意留在 test 矩阵**，不随其它门禁移到单 OS gates job。
+        # --strict-uncovered（P-51）：基线缺失模块从 WARN 升级为硬判红，
+        # 防止新增 --cov 模块后长期处于静默盲区；新模块须在 CI 环境重建基线。
         if: matrix.python-version == '3.12'
-        run: python scripts/gates/coverage_baseline.py --check --coverage-file coverage.json
+        run: python scripts/gates/coverage_baseline.py --check --coverage-file coverage.json --strict-uncovered
       - name: Upload coverage report
         if: matrix.python-version == '3.12'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

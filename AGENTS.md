@@ -293,6 +293,9 @@ python scripts/kline_coverage_probe.py --strict
 - 本地跑覆盖率门禁报 `[FAIL]` 时，**先做同口径对照实验**（stash → 测 → 还原）再下结论
 - 判据：同口径下 before == after 即非回归
 - `--allow-modules` 用于「代码在模块间搬家」的结构变化豁免
+- **`--strict-uncovered` 为 CI 硬判据**（坑表 P-152）：基线缺失模块从 WARN 升级为判红，
+  禁止新增 `--cov` 模块后长期处于静默盲区；重建基线须在 CI 环境用三平台 `coverage.json`
+  各自 `--update`，并按 §4.5 G4 做字段级取证（两次独立重建一致 + 既有模块无超阈值回归）
 
 ### 4.3 CI 门禁
 
