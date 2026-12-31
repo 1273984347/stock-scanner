@@ -104,7 +104,7 @@ def get_news_signals(code: str) -> dict:
             "major_positive": bool,  # 业绩预告预增/略增/扭亏
             "earnings_positive": bool,  # 业绩超预期（净利润增长>30%）
             "institutional_buy": bool,  # 近期有机构龙虎榜买入
-            "no_negative": bool,  # 无负面消息（默认True，需扩展）
+            "no_negative": bool,  # 已确认无负面；ADR-0041：无该数据源时恒 False，缺失不得伪装成已确认
         }
     """
     _load_news_cache()
@@ -113,5 +113,5 @@ def get_news_signals(code: str) -> dict:
             "major_positive": code in _major_positive_codes,
             "earnings_positive": code in _earnings_positive_codes,
             "institutional_buy": code in _lhb_buy_codes,
-            "no_negative": True,
+            "no_negative": False,
         }

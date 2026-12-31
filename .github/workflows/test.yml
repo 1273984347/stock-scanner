@@ -111,6 +111,20 @@ jobs:
         run: python scripts/gates/route_ownership_check.py --check
       - name: Blocking IO (阻塞调用基线门禁)
         run: python scripts/gates/blocking_io_check.py --check
+      # 2026-12-31 补齐 CI 门禁视野（first-principles-review §5.3 P1）：
+      # 此前 L9/L10/dep_direction/doc_structure/value_signal 只在本机或 pre-push 跑，
+      # 依赖升级 PR 的 CI 绿灯看不见 offload / 并发 / 依赖方向 / 文档分层 / 价值型判据漂移。
+      # 刻意追加到现有 gates job（单 Ubuntu runner），不新增 job，控制 Actions 额度（P-40）。
+      - name: Offload switch (异步 offload 契约门禁)
+        run: python scripts/gates/offload_switch_diff.py --check
+      - name: Concurrency probe (并发 P95 与 Tier B 门禁)
+        run: python scripts/gates/concurrency_probe.py --check
+      - name: Dep direction (lib 包方向与环检测)
+        run: python scripts/dep_direction_check.py --check
+      - name: Doc structure (文档分层单一真源门禁)
+        run: python scripts/gates/doc_structure_check.py --check
+      - name: Value signal (消息面语义/前瞻收益/真实证据判据)
+        run: python scripts/gates/value_signal_check.py --check --selftest
 
   test:
     permissions:
@@ -177,8 +191,10 @@ jobs:
         # 按平台与自己的历史基线比对（分支覆盖在三平台本就不同，
         # 单一阈值硬卡必然误判）。该平台尚无基线时只报告不阻断。
         # ⚠️ 平台相关，**刻意留在 test 矩阵**，不随其它门禁移到单 OS gates job。
+        # --strict-uncovered（P-51）：基线缺失模块从 WARN 升级为硬判红，
+        # 防止新增 --cov 模块后长期处于静默盲区；新模块须在 CI 环境重建基线。
         if: matrix.python-version == '3.12'
-        run: python scripts/gates/coverage_baseline.py --check --coverage-file coverage.json
+        run: python scripts/gates/coverage_baseline.py --check --coverage-file coverage.json --strict-uncovered
       - name: Upload coverage report
         if: matrix.python-version == '3.12'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

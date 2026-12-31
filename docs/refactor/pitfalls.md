@@ -2,7 +2,7 @@
 
 > **来源**：2026-11-07 RF-01 分阶段重构（Phase 0 → Phase 3）的真实执行过程。
 > **范围**：只收录**本项目实际踩到过**的坑，每条都带可复算证据；不含"可能会踩"的泛泛而谈。
-> **规模**：**151 个编号（P-01～P-151）**，分十三类；其中 149 条有独立正文条目，
+> **规模**：**154 个编号（P-01～P-154）**，分十三类；其中 152 条有独立正文条目，
 > P-62～P-65 仅见于下方「一句话索引」（既有状态，append-only 不补写）。
 > **本行是当前编号数的唯一真源**：其它文档一律引用本行，不硬编码数字；
 > 文末「文档状态」里的历史「共 N 条」是当时的取证记录，按 append-only 保留。
@@ -3895,3 +3895,66 @@ for ubuntu26.04-x64 with Playwright 1.60.0`。本地 13/13 全绿掩盖了这个
 **推广**：CI 新增浏览器 job 时，锁文件版本必须与 `runner OS` 的支持矩阵同步核对；
 "本地绿"不能替代 CI 实跑。自动化路径：① CI `e2e` job 的 `Install Chromium` 步骤；
 ② 上提 AGENTS §4.1 的 `npm run test:e2e` 验收项。
+
+### P-152 · 覆盖率基线未在 CI 重建致 55 模块静默盲区：WARN 不是判据
+
+**现象**：2026-12-31 CI run `52891055708` 三平台全绿，但 `Coverage baseline gate` 持续
+`[WARN] 55 module(s) have NO baseline entry -> not gated`。基线
+`docs/refactor/coverage-baseline.json` 停在 2026-11-06（132 模块），CI `--cov` 已扩到
+180 模块（新增 `backtest/*` 等 55 个），另有 7 个已搬移/删除模块残留；整个 `backtest/`
+的覆盖率回归不会被判红。
+
+**根因**：`coverage_baseline.py::do_check` 对基线缺失模块仅收集 `uncovered` 并 WARN，
+不返回失败；基线建立后 CI 扩大采集范围却未在 CI 环境按新模块集重建。本地产物与 CI
+差 1.25pp、单模块差 8.95pp，用本地数字重建会把跨环境误差固化进基线。
+
+**修复（根因）**：从 CI 三平台 artifact 各自 `--update` 重建基线（G4 取证：两次独立重建
+`platforms` 子树 SHA256 一致；125 个既有模块 54 升 / 66 平 / 5 轻降均 < −2.0pp；
+55 新增入基线、7 遗留自然移除）；新增 `--strict-uncovered` 把盲区升级为硬判红，CI
+`Coverage baseline gate` 启用；`tests/test_coverage_baseline_strict.py` 自证会判红。
+
+**推广**：「WARN 盲区」与「无判据」等价；任何门禁对「未被基线图覆盖的新成员」必须能判红，
+且基线重建只能在门禁执行环境（CI）做。自动化路径：① 机器判据
+`coverage_baseline.py --strict-uncovered` + CI `Coverage baseline gate` +
+`tests/test_coverage_baseline_strict.py`；② 上提 AGENTS §4.2。
+
+### P-153 · 被 git 跟踪的运行时状态文件破坏 pre-push：manifest 与 pre-commit stash 冲突
+
+**现象**：2026-12-31 推送 `7d38690` 等提交时，pre-push 的 `l1-quick-before-push` 反复报
+`Failed - files were modified by this hook`，但 L1 本身 `1891 passed / 6 skipped` 全绿；
+伴随 `[WARNING] Stashed changes conflicted with hook auto-fixes... Rolling back fixes...`。
+
+**根因**：`data/store/manifest.json` 是 ADR-0033 下的运行时新鲜度状态，后台 `data_sync`
+持续改写它，却因 `.gitignore:64` 的 `!data/store/manifest.json` 否定规则被 git 跟踪。
+pre-commit 在执行约 5 分钟 L1 前 stash 该未暂存改动，L1 期间后台与测试再次写入 ⇒ 还原冲突，
+误判「hook 修改了文件」。本地 `.git/info/exclude` 的排除被 `.gitignore` 的 `!` 反向覆盖。
+
+**修复（根因）**：`git rm --cached data/store/manifest.json` 解除跟踪，并删除 `.gitignore`
+的 `!data/store/manifest.json` 否定规则使 `data/store/*` 完整忽略；本地文件保留供
+`data_sync --verify` 对账。推送在干净临时 worktree 中经同一 pre-push 钩子完成（未用
+`--no-verify`、未跳过钩子）。
+
+**推广**：运行时可变状态（新鲜度/锁/缓存/manifest）禁止纳入 git 跟踪；只做
+`git rm --cached` 而不移除 `.gitignore` 里的 `!` 否定规则属于补丁，下次仍会复发。
+自动化路径：① 机器判据 `.gitignore` 排除规则 + `.git/info/exclude`；② 上提 AGENTS §1.2 D4。
+
+### P-154 · 三处空判据同源复发：基线失败链免检、导入测试吞异常、CI 视野不全
+
+**现象**：`docs/audit/first-principles-review-2026-11-29.md` §5.3 指出三条 P1：
+① `scripts/gates/backtest_baseline.py:590` 基线自身失败链 `[WARN] ... -> skip` 后整体仍 PASS；
+② `tests/test_import_all.py:44-46` 除 `ImportError`/`SyntaxError` 外一律 `pytest.skip`，
+运行时导入错误被静默放过；③ CI `gates` job 只跑 L2/L3/L4/L5/L7/L8，
+L9/L10/`dep_direction`/`doc_structure`/`value_signal` 只在本机或 pre-push 跑。
+
+**根因**：三处都是「判据只覆盖它看得见/愿意承认的部分」——用 WARN/skip 把无法解释的失败
+降级为绿，或把门禁留在 CI 视野之外，使依赖升级 PR 的绿灯半盲（与 P-10/P-20/P-51/P-56/P-90 同族）。
+
+**修复（根因）**：`backtest_baseline.py` 的 `--check` 对基线失败链判红、`--capture`
+遇失败链中止且不写基线；`test_import_all.py` 泛异常改 `pytest.fail`（保留已登记可选依赖
+`portalocker`/`fcntl` 的 skip）；`.github/workflows/test.yml` 现有 `gates` job 追加
+L9/L10/`dep_direction`/`doc_structure`/`value_signal_check`，不新增 job（P-40）。
+新增 `tests/test_backtest_baseline_no_skip.py` 3 条自证判红。
+
+**推广**：WARN 与 skip 不是判据，CI 未执行的门禁等于不存在；新门禁必须同时进 CI 且自证能判红。
+自动化路径：① 机器判据 `tests/test_backtest_baseline_no_skip.py` +
+`.github/workflows/test.yml` gates job；② 上提 AGENTS §4.3。

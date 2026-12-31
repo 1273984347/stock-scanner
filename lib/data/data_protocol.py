@@ -13,9 +13,97 @@
 新代码应优先用协议层取数，而不是直接依赖某个源的实现细节。
 """
 
-from typing import List
+from typing import Any, Dict, List, Mapping, Optional
 
 import pandas as pd
+
+# ========== 资金流字段契约（ADR-0039）==========
+#
+# 历史缺陷：ADR-0018 D2 把同花顺「即时净额」写进名为 net_inflow_5d 的字段，
+# 字段承载的窗口语义只靠命名约定，没有任何机器判据守住。2026-11-29 推翻：
+# 窗口必须显式化，1 日值不得冒充 5 日值。
+
+#: 资金流记录自身的 schema 版本（与 local_store 全局 SCHEMA_VERSION 独立，
+#: 避免影响 kline/financial/blocks 的 manifest 判据）。
+FUND_FLOW_SCHEMA_VERSION = 2
+
+#: 窗口标记：1 = 当日净额，5 = 5 交易日累计，None = 未知/缺失
+FLOW_WINDOW_1D = 1
+FLOW_WINDOW_5D = 5
+
+#: 显式缺失（与真实零值区分）
+FUND_FLOW_MISSING_FIELDS = {
+    "main_net_ratio": None,
+    "net_inflow_1d": None,
+    "net_inflow_5d": None,
+    "flow_window": None,
+}
+
+
+def normalize_fund_flow(record: Mapping[str, Any]) -> Dict[str, Any]:
+    """把任意来源的资金流 dict 归一到 ADR-0039 契约。
+
+    规则：
+    1. v1 旧记录（无 schema_version、只有 net_inflow_5d）→ 视为 1 日值：
+       `net_inflow_1d = 旧 net_inflow_5d`、`net_inflow_5d = None`，保留
+       `net_inflow_legacy_raw` 供对账。这是 lazy 迁移，不重写磁盘文件。
+    2. v2 记录原样归一，缺失字段补 None。
+    3. 1 日值永远不写入 net_inflow_5d（防再次错配）。
+
+    `source` 等附加字段保留，便于审计来源。
+    """
+    out: Dict[str, Any] = dict(FUND_FLOW_MISSING_FIELDS)
+    for key in ("source", "main_net_ratio"):
+        if key in record:
+            out[key] = record[key]
+
+    schema = record.get("schema_version", 1)
+    if int(schema or 1) >= 2:
+        for key in ("net_inflow_1d", "net_inflow_5d", "flow_window",
+                    "net_inflow_legacy_raw"):
+            if key in record:
+                out[key] = record[key]
+        return out
+
+    # v1 lazy 迁移：旧「5d」实为即时净额（ADR-0018 D2）
+    legacy = record.get("net_inflow_5d")
+    out["net_inflow_1d"] = legacy
+    out["net_inflow_5d"] = None
+    out["flow_window"] = FLOW_WINDOW_1D if legacy is not None else None
+    out["net_inflow_legacy_raw"] = legacy
+    out["schema_version"] = FUND_FLOW_SCHEMA_VERSION
+    return out
+
+
+def make_fund_flow_1d(main_net_ratio: Optional[float],
+                      net_inflow_1d: Optional[float],
+                      **extra: Any) -> Dict[str, Any]:
+    """构造 1 日窗口资金流记录（禁止 1 日值写入 net_inflow_5d）。"""
+    return {
+        **FUND_FLOW_MISSING_FIELDS,
+        "main_net_ratio": main_net_ratio,
+        "net_inflow_1d": net_inflow_1d,
+        "flow_window": FLOW_WINDOW_1D if net_inflow_1d is not None else None,
+        "schema_version": FUND_FLOW_SCHEMA_VERSION,
+        **extra,
+    }
+
+
+def make_fund_flow_5d(main_net_ratio: Optional[float],
+                      net_inflow_5d: Optional[float],
+                      net_inflow_1d: Optional[float] = None,
+                      **extra: Any) -> Dict[str, Any]:
+    """构造 5 日窗口资金流记录。"""
+    return {
+        **FUND_FLOW_MISSING_FIELDS,
+        "main_net_ratio": main_net_ratio,
+        "net_inflow_5d": net_inflow_5d,
+        "net_inflow_1d": net_inflow_1d,
+        "flow_window": FLOW_WINDOW_5D if net_inflow_5d is not None else None,
+        "schema_version": FUND_FLOW_SCHEMA_VERSION,
+        **extra,
+    }
+
 
 # ========== K 线列契约 ==========
 

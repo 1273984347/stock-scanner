@@ -162,7 +162,7 @@ def pinned_fund_flow(monkeypatch):
     import lib.data.data_layer as data_layer
     monkeypatch.setattr(
         data_layer, "get_stock_fund_flow",
-        lambda code, *a, **k: {"main_net_ratio": 0.06, "net_inflow_5d": 1.2e8},
+        lambda code, *a, **k: {"main_net_ratio": 0.06, "net_inflow_5d": 1.2e8, "net_inflow_1d": None, "flow_window": 5, "schema_version": 2},  # ADR-0039
     )
 
 

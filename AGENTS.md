@@ -52,7 +52,7 @@ stock-scanner/
 | D1 | **`lib/` 根目录不得再放业务模块** —— 业务代码一律进 8 个子包 | 2026-11-07 前 `lib/` 根平铺 126 个模块，新增模块无处安放 |
 | D2 | **每个子包必须有 `__init__.py`**，且写明本包职责一句话 | 无 `__init__.py` 在部分导入路径下不可靠；职责缺失导致归属漂移 |
 | D3 | **新增模块前先查归属**（下表 1.3），确无归属再新开包并在本文件登记 | 避免 8 个包各自长成第二个 `lib/` |
-| D4 | **`cache/`、`dist/`、`logs/`、`node_modules/` 一律 gitignored** | 构建产物与运行时状态不应进版本库 |
+| D4 | **`cache/`、`dist/`、`logs/`、`node_modules/`、`data/store/*` 一律 gitignored** | 构建产物与运行时状态（含 `data/store/manifest.json`）不应进版本库；被跟踪会与 pre-commit stash 冲突（P-153） |
 | D5 | **根目录不得新增散落脚本** —— 工具进 `scripts/`，前端进 `static/` | 根目录每多一个文件，找它的人就要多翻一次 |
 | D6 | **删除目录前先确认三态**：git 跟踪 / gitignore / untracked | 见 `docs/refactor/pitfalls.md` P-48 |
 
@@ -247,6 +247,11 @@ python scripts/gates/concurrency_probe.py --check
 # 文档结构自检（本次文档分层重构新增；见 §7 D7）
 python scripts/gates/doc_structure_check.py --check
 
+# 价值型判据（L11 候选；ADR-0041 配套，回答「算得对不对、有没有真实证据」，
+# 与 L2–L10 守恒判据互补；红灯须按根因修，禁止放宽判据或补白名单压红）
+python scripts/gates/value_signal_check.py --check
+python scripts/gates/value_signal_check.py --selftest
+
 # 浏览器端到端判据（2026-11-29 新增；静态服务 + mockApi，零网络依赖）
 npm run test:e2e
 
@@ -288,6 +293,9 @@ python scripts/kline_coverage_probe.py --strict
 - 本地跑覆盖率门禁报 `[FAIL]` 时，**先做同口径对照实验**（stash → 测 → 还原）再下结论
 - 判据：同口径下 before == after 即非回归
 - `--allow-modules` 用于「代码在模块间搬家」的结构变化豁免
+- **`--strict-uncovered` 为 CI 硬判据**（坑表 P-152）：基线缺失模块从 WARN 升级为判红，
+  禁止新增 `--cov` 模块后长期处于静默盲区；重建基线须在 CI 环境用三平台 `coverage.json`
+  各自 `--update`，并按 §4.5 G4 做字段级取证（两次独立重建一致 + 既有模块无超阈值回归）
 
 ### 4.3 CI 门禁
 
@@ -296,6 +304,9 @@ python scripts/kline_coverage_probe.py --strict
   `gates` 与 `e2e` 为 Ubuntu 独立 job；`workflow_dispatch` 才展开 3.10/3.11 兼容矩阵
 - 本地浏览器判据：`npm run test:e2e`（静态文件服务 + `mockApi.ts`，不依赖真实行情/扫描）
 - 提交前按 §4.1 串行跑 L0–L10 与浏览器判据；不再引用已删除的 `scripts/ci_sim.py`
+- `gates` job 覆盖 L2/L3/L4/L5/L7/L8/L9/L10 + `dep_direction` + `doc_structure` +
+  `value_signal_check --check --selftest`（2026-12-31 补齐，坑表 P-154；
+  追加到现有单 Ubuntu job，不新增 job，控制 Actions 额度 P-40）
 
 ### 4.4 改动前必须做的事
 
@@ -514,7 +525,9 @@ uvicorn api:app --host 127.0.0.1 --port 8000
 | `docs/audit/security-performance-review-2026-11-14.md` | 全仓安全/性能审查：2 条 P0 + 12 条 P1 + 15 条 P2 |
 | `docs/audit/architecture-review-2026-11-20.md` | 全仓架构评审：P0×4 + P1/P2 + 扩展性上限 |
 | `docs/audit/architecture-review-delta-2026-11-22.md` | 增量架构评审（43513e4→cc70ab1）：数据仓新域 + 上轮整改守恒复核，P1×5 + P2×6，经对抗复核 |
-| `docs/adr/` | 架构决策记录（0001–0036，编号连续，破坏点均有对应 ADR） |
+| `docs/adr/` | 架构决策记录（0001–0042，编号连续，破坏点均有对应 ADR；0041 = 消息面单一真源，0042 = momentum_5 方向时间外检验） |
+| `scripts/gates/value_signal_check.py` | 价值型判据（L11 候选）：V1 消息面跨路径语义一致性（AST 硬守卫）、V2 前瞻收益唯一口径与非同期、V3 本地仓真实 IC 证据；`--selftest` 自证判红 |
+| `scripts/model_ab/` | 价值型诊断与 A/B 复算脚本：`audit_momentum_signal.py`（V3 动量 7 项构造复核）、`adr0042_oos_check.py`（ADR-0042 严格时间外检验，预声明 G1–G4 门槛）、`build_samples.py` / `run_shadow.py`（45 条样本抽样与影子执行盲评）；证据落 `cache/model-ab/`（gitignored） |
 | `tests/features/test_batch_a_security.py` / `test_batch_b_gates.py` / `test_batch_c_hardening.py` | 批次 A/B/C 的机器判据（22 / 25 / 13 例） |
 | `tests/features/test_scoring_contract.py` | 评分契约 AST 守卫 + 阈值边界冻结 |
 | `tests/features/test_fund_flow_code_and_missing.py` | 资金流代码归一 + 缺失显式化判据（16 例） |

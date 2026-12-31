@@ -14,6 +14,22 @@
 - [ ] 公开/内部文档边界复盘：评估 `docs/adr`、`docs/plans` 中可逐步公开的部分
 - [ ] 复核继承 backlog（见下节），删除过时项后再排期
 
+## 已完成（2026-11-29 · 第一性原理三条 P0）
+
+- [x] **P0-3 推送交付完整性**（ADR-0038）：新增 `lib/infra/push_field_policy.py` 字段白名单（候选代码可发 /
+      持仓类拒发）；`build_message_content` 恢复候选明细 + top10 + 4000 字符截断；`send_feishu_message`
+      统一配置校验并写 `push_log`；删除 `run.py` 静默跳过分支，既有 `exit 1` 生效。
+      判据 `tests/test_scan_notify_message_contract.py`（8 例，含 AST 守卫）。
+- [x] **P0-2 资金流字段窗口契约**（ADR-0039，推翻 ADR-0018 D2）：新增 `net_inflow_1d` + `flow_window`；
+      批量层不再把即时净额写入 `net_inflow_5d`；评分只认真 5d；JSON 仓 lazy 迁移；pin 增键不改 5d 值
+      ⇒ L1/L3/L4/L5 逐字节不变。判据 `tests/features/test_fund_flow_window_contract.py`（8 例）。
+- [x] **P0-1 walk-forward 语义契约**（ADR-0040）：新增 `lib/strategy/forward_return.py` 唯一前瞻收益实现；
+      `Trade` schema + `INVALID_TRADES`；API/CLI 共用 `run_strategy_on_window`；`min_validation_trades` 生效；
+      L4 加语义断言（占位 trades / invalid / schema 版本）并自证能判红；127 份旧结果归档 `cache/walkforward_legacy/`。
+      判据 `tests/test_walkforward_p0_1_semantics.py`（8 例）+ `tests/test_backtest_baseline_semantics.py`（4 例）。
+- [x] 三份 ADR：`docs/adr/0038-push-field-boundary.md` / `0039-...-supersede.md` / `0040-walkforward-semantics.md`；
+      修复方案 `docs/plans/2026-11-29-p0-fix-plan.md`；审查报告 `docs/audit/first-principles-review-2026-11-29.md`。
+
 ## 已完成（2026-11-29）
 
 - [x] **对抗性审查 P0-1 风控显示反转**：新增前端门控契约 `static/js/contracts/macro_gate.js`，

@@ -133,6 +133,7 @@ def do_check(args) -> int:
     regressions = []
     base_modules = base.get("modules") or {}
     uncovered = []
+    strict_fail = False
     for name, m in cov["modules"].items():
         b = base_modules.get(name)
         if not b:
@@ -160,6 +161,7 @@ def do_check(args) -> int:
             print(f"       - {nm}")
         if len(uncovered) > 12:
             print(f"       ... and {len(uncovered) - 12} more")
+        strict_fail = args.strict_uncovered
 
     if delta_total < -args.threshold:
         print(f"[FAIL] total coverage dropped {abs(delta_total)}pp "
@@ -175,6 +177,13 @@ def do_check(args) -> int:
               f"-{args.module_threshold}pp:")
         for name, b, c, d in regressions[:20]:
             print(f"       {d:+7.2f}pp  {name}  ({b}% -> {c}%)")
+        return 1
+
+    if strict_fail:
+        print(f"[FAIL] {len(uncovered)} module(s) have NO baseline entry under "
+              "--strict-uncovered (rebuild baseline in the CI env):")
+        for nm in sorted(uncovered)[:20]:
+            print(f"       - {nm}")
         return 1
 
     print(f"[PASS] coverage OK for '{plat}' (total {cur_total}%, baseline {base_total}%).")
@@ -193,6 +202,9 @@ def main(argv=None) -> int:
     ap.add_argument("--allow-modules", default="",
                     help="comma-separated modules exempt from per-module regression check "
                          "(use when code was MOVED between modules)")
+    ap.add_argument("--strict-uncovered", action="store_true",
+                    help="fail when any module in coverage.json has no baseline entry "
+                         "(CI hard gate against silent blind spots, pitfalls P-51)")
     ap.add_argument("--module-threshold", type=float, default=2.0,
                     help="max allowed per-module coverage drop in percentage points")
     args = ap.parse_args(argv)

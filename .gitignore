@@ -59,9 +59,9 @@ docs/refactor/coverage-*.json
 # 坑表 P-100 隔离探针：运行时生成、finally 删除；残留也不许入库
 tests/test_zz_host_isolation_probe.py
 
-# 本地数据仓（ADR-0033）：数据文件不入库，只提交 manifest 记录覆盖
+# 本地数据仓（ADR-0033）：数据文件与 manifest 新鲜度状态均为运行时产物，不入库
+# （manifest 曾被跟踪 → 后台 data_sync 在 pre-push 的 L1 窗口内改写它 → pre-commit stash 冲突，见坑表 P-153）
 data/store/*
-!data/store/manifest.json
 
 # 全市场导出产物（体积大、含运行数据；确需入库时显式 git add -f）
 data/exports/

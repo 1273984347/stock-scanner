@@ -515,10 +515,15 @@ def sync_fundflow(codes, sleep, resume=False, use_batch=True):
                 row = market.get(code)
                 if row is None:
                     continue
+                # ADR-0039：批量层是 1 日净额，落仓必须写 1d 键；
+                # 旧写法把即时值塞进 net_inflow_5d，是本次推翻的语义错配。
                 if local_store.write_json(
                         "fundflow", code,
                         {"main_net_ratio": row["main_net_ratio"],
-                         "net_inflow_5d": row["net_inflow_5d"]}):
+                         "net_inflow_1d": row.get("net_inflow_1d"),
+                         "net_inflow_5d": None,
+                         "flow_window": 1,
+                         "schema_version": 2}):
                     batch_ok += 1
             todo = [c for c in codes if c not in market]
             print(f"  fundflow 批量层落仓 {batch_ok}/{len(codes)}，"

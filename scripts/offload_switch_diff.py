@@ -184,6 +184,10 @@ MIGRATION_DIVERGENCES: dict[str, str] = {
     "export_config": "批次 A / P0-1: 导出改用 dataclass 白名单，不再带出 LLM 密钥且 export→import 往返自洽（ADR-0020）",
     "export_trades": "批次 L9 / P2-10: CSV 字符串字段统一 _csv_safe 消毒，防公式/DDE 注入",
     "export_trades_excel": "批次 L9 / P2-10: Excel 字符串单元格强制 data_type='s' + _csv_safe 消毒",
+    # ADR-0040：walk-forward 迁移体有意偏离——占位 trades 改真实 Trade schema、
+    # 同期收益改前瞻收益（signal_idx+1 → signal_idx+horizon+1）。行为判据：
+    # tests/test_walkforward_p0_1_semantics.py（8 例，含"改信号前价格不影响收益"）。
+    "walkforward": "ADR-0040: 占位 trades → Trade schema；同期收益 → 信号后前瞻收益",
 }
 
 # 批次 L9：运行时证据消费者。契约解耦后，活跃消费者不再强制等于历史迁移证据集合

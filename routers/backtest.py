@@ -78,7 +78,6 @@ def _compute_compare(symbols, days):
 def _compute_walkforward(symbols, train_days, validation_days, step_days):
     """原 `POST /api/walkforward` try 块内容，逐字搬迁。"""
     from lib.strategy.walkforward import WalkForwardBacktest, WalkForwardConfig, summarize_rounds
-    from backtest.core import run_factor_backtest
 
     orchestrator = _get_orchestrator()
     sym_list = [_validate_stock_code(s.strip()) for s in symbols.split(",") if s.strip()]
@@ -97,27 +96,10 @@ def _compute_walkforward(symbols, train_days, validation_days, step_days):
 
     dates = sorted(all_dates)
 
-    # 简化策略函数：对市场数据跑回测
-    def strategy_fn(market_data, factor_data=None, dates=None, symbols=None):
-        try:
-            syms = symbols or list(market_data.keys())
-            result = run_factor_backtest(
-                syms,
-                days=min(validation_days, 60),
-            )
-            if not result:
-                return {"trades": []}
-            # 转换为 walkforward 期望的格式
-            metrics = result.get("metrics", {})
-            return {
-                "trades": [{"pnl": 1}],  # 占位
-                "total_return": metrics.get("total_return", 0),
-                "sharpe_ratio": metrics.get("sharpe", 0),
-                "max_drawdown": metrics.get("max_drawdown", 0),
-                "win_rate": metrics.get("win_rate", 0),
-            }
-        except Exception:
-            return {"trades": []}
+    # ADR-0040：只用传入的窗口数据；不再二次取数、不再用占位 trades。
+    def strategy_fn(market_data, factor_data=None, dates=None, symbols=None, **kwargs):
+        from lib.strategy.walkforward import run_strategy_on_window
+        return run_strategy_on_window(market_data, symbols=symbols, signal_offset=kwargs.get("signal_offset", -1))
 
     # 运行 walk-forward
     wf_config = WalkForwardConfig(

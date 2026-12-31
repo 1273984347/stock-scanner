@@ -159,111 +159,109 @@ def main():
     # 飞书推送
     push_ok = True
     if not args.no_push:
-        if not FEISHU_RECEIVE_ID:
-            logger.warning("FEISHU_RECEIVE_ID 未配置，跳过推送")
-        else:
-            # P1-5/P0-4（2026-11-20）：接住返回值——推送失败（重试后）不可静默
-            push_ok = send_feishu_message(scan_result, args.preset)
-            if not push_ok:
-                logger.error("盘后选股推送失败（已重试 3 次），详见 cache/reports/push_log.json")
+        # ADR-0038 D3：配置校验收口到 send_feishu_message（它负责写 push_log）。
+        # 此处不得静默跳过——否则绕过 :271-272 的失败退出，心跳哨兵也看不见。
+        push_ok = send_feishu_message(scan_result, args.preset)
+        if not push_ok:
+            logger.error("盘后选股推送失败（已重试 3 次或配置缺失），详见 cache/reports/push_log.json")
 
-            # === IC 面板构建 ===
-            try:
-                from lib.portfolio.panel_builder import build_ic_panel, save_ic_panel
-                from lib.portfolio.ic_calculator import update_ic_history
-                from lib.portfolio.weight_adjuster import (
-                    compute_dynamic_weights, load_weights, maybe_restore_dynamic_weights
-                )
-                from lib.portfolio.ic_reporter import build_ic_report
-                from config import get_config
+        # === IC 面板构建 ===
+        try:
+            from lib.portfolio.panel_builder import build_ic_panel, save_ic_panel
+            from lib.portfolio.ic_calculator import update_ic_history
+            from lib.portfolio.weight_adjuster import (
+                compute_dynamic_weights, load_weights, maybe_restore_dynamic_weights
+            )
+            from lib.portfolio.ic_reporter import build_ic_report
+            from config import get_config
 
-                # 构建 IC 面板（候选股列表从 results 获取）
-                candidates = []
-                for name, df in results.items():
-                    if hasattr(df, "empty") and not df.empty:
-                        for _, row in df.iterrows():
-                            if "代码" in row:
-                                candidates.append({"code": str(row["代码"]), "name": row.get("名称", "")})
+            # 构建 IC 面板（候选股列表从 results 获取）
+            candidates = []
+            for name, df in results.items():
+                if hasattr(df, "empty") and not df.empty:
+                    for _, row in df.iterrows():
+                        if "代码" in row:
+                            candidates.append({"code": str(row["代码"]), "name": row.get("名称", "")})
 
-                if len(candidates) >= 10:
-                    today = datetime.now().strftime("%Y-%m-%d")
-                    # 获取历史数据（简化：从 cache 读取）
-                    hist_data = _load_candidate_hist_data(candidates)
-                    panel = build_ic_panel(today, candidates, hist_data)
-                    save_ic_panel(panel, today)
-                    update_ic_history(panel)
+            if len(candidates) >= 10:
+                today = datetime.now().strftime("%Y-%m-%d")
+                # 获取历史数据（简化：从 cache 读取）
+                hist_data = _load_candidate_hist_data(candidates)
+                panel = build_ic_panel(today, candidates, hist_data)
+                save_ic_panel(panel, today)
+                update_ic_history(panel)
 
-                    # 更新动态权重
-                    cfg = get_config(args.preset)
-                    preset_weights = cfg.factor.factor_weights
-                    ic_stats = _load_ic_stats()
+                # 更新动态权重
+                cfg = get_config(args.preset)
+                preset_weights = cfg.factor.factor_weights
+                ic_stats = _load_ic_stats()
 
-                    # 恢复检查：固定权重 → 动态权重
-                    maybe_restore_dynamic_weights(ic_stats)
+                # 恢复检查：固定权重 → 动态权重
+                maybe_restore_dynamic_weights(ic_stats)
 
-                    current_weights = load_weights()
-                    compute_dynamic_weights(preset_weights, ic_stats, current_weights.get("weights"))
+                current_weights = load_weights()
+                compute_dynamic_weights(preset_weights, ic_stats, current_weights.get("weights"))
 
-                    # 生成 IC 报告（不推送，仅保存）
-                    build_ic_report(today)
-            except Exception as e:
-                logger.debug(f"IC 面板构建失败（不影响主流程）: {e}")
+                # 生成 IC 报告（不推送，仅保存）
+                build_ic_report(today)
+        except Exception as e:
+            logger.debug(f"IC 面板构建失败（不影响主流程）: {e}")
 
-            # === 组合优化 ===
-            try:
-                from lib.portfolio.portfolio_manager import PortfolioManager, StrategyConfig
-                from lib.portfolio.portfolio_optimizer import PositionSizerConfig, RiskBudgetConfig
+        # === 组合优化 ===
+        try:
+            from lib.portfolio.portfolio_manager import PortfolioManager, StrategyConfig
+            from lib.portfolio.portfolio_optimizer import PositionSizerConfig, RiskBudgetConfig
 
-                # 构建每策略候选股 dict
-                strategy_candidates = {}
-                for name, df in results.items():
-                    if hasattr(df, "empty") and not df.empty:
-                        strat_candidates = []
-                        for _, row in df.iterrows():
-                            if "代码" in row:
-                                score = row.get("综合评分", row.get("评分", 50))
-                                strat_candidates.append({
-                                    "code": str(row["代码"]),
-                                    "name": row.get("名称", ""),
-                                    "score": float(score) if score is not None else 50.0,
-                                })
-                        if strat_candidates:
-                            strategy_candidates[name] = strat_candidates
+            # 构建每策略候选股 dict
+            strategy_candidates = {}
+            for name, df in results.items():
+                if hasattr(df, "empty") and not df.empty:
+                    strat_candidates = []
+                    for _, row in df.iterrows():
+                        if "代码" in row:
+                            score = row.get("综合评分", row.get("评分", 50))
+                            strat_candidates.append({
+                                "code": str(row["代码"]),
+                                "name": row.get("名称", ""),
+                                "score": float(score) if score is not None else 50.0,
+                            })
+                    if strat_candidates:
+                        strategy_candidates[name] = strat_candidates
 
-                if strategy_candidates:
-                    # 构建策略配置（各策略权重相同）
-                    strategies = [
-                        StrategyConfig(name=name, weight=1.0 / len(strategy_candidates))
-                        for name in strategy_candidates
-                    ]
-                    pm = PortfolioManager(strategies=strategies)
-                    portfolio = pm.optimize(strategy_candidates)
+            if strategy_candidates:
+                # 构建策略配置（各策略权重相同）
+                strategies = [
+                    StrategyConfig(name=name, weight=1.0 / len(strategy_candidates))
+                    for name in strategy_candidates
+                ]
+                pm = PortfolioManager(strategies=strategies)
+                portfolio = pm.optimize(strategy_candidates)
 
-                    if portfolio.weights:
-                        logger.info(f"[PortfolioManager] 优化持仓 {portfolio.n_positions} 只，"
-                                     f"预期收益 {portfolio.expected_return:.1%}，"
-                                     f"预期波动 {portfolio.expected_vol:.1%}，"
-                                     f"夏普 {portfolio.sharpe_ratio:.2f}")
+                if portfolio.weights:
+                    logger.info(f"[PortfolioManager] 优化持仓 {portfolio.n_positions} 只，"
+                                 f"预期收益 {portfolio.expected_return:.1%}，"
+                                 f"预期波动 {portfolio.expected_vol:.1%}，"
+                                 f"夏普 {portfolio.sharpe_ratio:.2f}")
 
-                        # 保存优化结果
-                        import json
-                        cache_path = Path("cache/portfolio")
-                        cache_path.mkdir(parents=True, exist_ok=True)
-                        with open(cache_path / f"optimized_{datetime.now().strftime('%Y%m%d')}.json", "w", encoding="utf-8") as f:
-                            json.dump({
-                                "date": datetime.now().strftime("%Y-%m-%d"),
-                                "weights": portfolio.weights,
-                                "expected_return": portfolio.expected_return,
-                                "expected_vol": portfolio.expected_vol,
-                                "sharpe_ratio": portfolio.sharpe_ratio,
-                                "turnover": portfolio.turnover,
-                                "n_positions": portfolio.n_positions,
-                            }, f, ensure_ascii=False, indent=2)
-            except Exception as e:
-                logger.debug(f"组合优化失败（不影响主流程）: {e}")
+                    # 保存优化结果
+                    import json
+                    cache_path = Path("cache/portfolio")
+                    cache_path.mkdir(parents=True, exist_ok=True)
+                    with open(cache_path / f"optimized_{datetime.now().strftime('%Y%m%d')}.json", "w", encoding="utf-8") as f:
+                        json.dump({
+                            "date": datetime.now().strftime("%Y-%m-%d"),
+                            "weights": portfolio.weights,
+                            "expected_return": portfolio.expected_return,
+                            "expected_vol": portfolio.expected_vol,
+                            "sharpe_ratio": portfolio.sharpe_ratio,
+                            "turnover": portfolio.turnover,
+                            "n_positions": portfolio.n_positions,
+                        }, f, ensure_ascii=False, indent=2)
+        except Exception as e:
+            logger.debug(f"组合优化失败（不影响主流程）: {e}")
 
-            from reporter import send_strategy_report
-            send_strategy_report(results, preset=args.preset)
+        from reporter import send_strategy_report
+        send_strategy_report(results, preset=args.preset)
     else:
         logger.info("已跳过飞书推送")
 
@@ -323,8 +321,9 @@ def run_score_mode(code, data_source="akshare"):
         (4 if vol_ratio > 1.5 else 2 if vol_ratio > 1.0 else 0) + 3
     ))
 
-    # 消息面：用默认值（无新闻数据源时）
-    news_score = 5.0
+    # ADR-0041：消息面唯一真源 = get_news_signals + score_news，禁常数假中性
+    from lib.data.news_signal import get_news_signals
+    news_score = score_news(**get_news_signals(code))
 
     # 综合评分
     final = score_4d(fund_score, cap_score, news_score, tech_score)

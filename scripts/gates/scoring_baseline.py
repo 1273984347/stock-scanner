@@ -60,7 +60,7 @@ SAMPLE_CODES = [
 SAMPLE_DATES = ["2026-05-28", "2026-05-29", "2026-05-30"]
 HEAVY_SAMPLE_CODES = ["600519", "000858", "600036"]  # DataFrame 重链路少跑几组
 
-FIXED_FUND_FLOW = {"main_net_ratio": 0.06, "net_inflow_5d": 1.2e8}
+FIXED_FUND_FLOW = {"main_net_ratio": 0.06, "net_inflow_5d": 1.2e8, "net_inflow_1d": None, "flow_window": 5, "schema_version": 2}  # ADR-0039：增键不改 5d 值
 FIXED_NEWS = {
     "major_positive": False, "institutional_buy": False,
     "no_negative": True, "earnings_positive": False,

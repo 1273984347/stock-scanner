@@ -128,7 +128,8 @@ def test_parse_market_fund_flow_returns_six_digit_keys():
     out = data_layer._parse_market_fund_flow(df)
 
     assert set(out) == {"000858", "000001", "600519"}, f"实际 key: {sorted(out)}"
-    assert out["000858"]["net_inflow_5d"] == 1.0e8
+    assert out["000858"]["net_inflow_1d"] == 1.0e8  # ADR-0039：即时净额 = 1 日值
+    assert out["000858"]["net_inflow_5d"] is None, "1 日值不得冒充 5 日"
 
 
 def test_market_df_to_map_normalizes_legacy_dirty_cache():
@@ -298,7 +299,7 @@ def test_parse_market_fund_flow_drops_all_nan_rows():
 
     assert "301132" not in out, f"全 NaN 的股票不得进有效结果，实际 {sorted(out)}"
     assert "300812" not in out, f"全 NaN 的股票不得进有效结果，实际 {sorted(out)}"
-    assert out["600519"]["net_inflow_5d"] == 3.0e8, "有数据的股票必须保留"
+    assert out["600519"]["net_inflow_1d"] == 3.0e8, "有数据的股票必须保留"  # ADR-0039
 
 
 def test_parse_market_fund_flow_keeps_partial_rows():
@@ -311,7 +312,7 @@ def test_parse_market_fund_flow_keeps_partial_rows():
 
     out = data_layer._parse_market_fund_flow(df)
 
-    assert out["600519"]["net_inflow_5d"] == 3.0e8
+    assert out["600519"]["net_inflow_1d"] == 3.0e8  # ADR-0039
 
 
 def test_market_df_to_map_skips_zero_only_entries():
@@ -364,9 +365,9 @@ def test_parse_market_fund_flow_handles_cn_unit_strings():
     })
     m = data_layer._parse_market_fund_flow(df)
     assert set(m) == {"600519", "000001"}, "'--'/空串 = 真实缺失，不产出假零值"
-    assert m["600519"]["net_inflow_5d"] == pytest.approx(1.11e8)
+    assert m["600519"]["net_inflow_1d"] == pytest.approx(1.11e8)  # ADR-0039
     assert m["600519"]["main_net_ratio"] == pytest.approx(1.11e8 / 8.52e8)
-    assert m["000001"]["net_inflow_5d"] == pytest.approx(-9225.10 * 1e4)
+    assert m["000001"]["net_inflow_1d"] == pytest.approx(-9225.10 * 1e4)  # ADR-0039
     assert m["000001"]["main_net_ratio"] == pytest.approx(
         -9225.10e4 / 5.03e8)
 

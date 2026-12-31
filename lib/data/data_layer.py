@@ -29,6 +29,11 @@ from lib.data.data_source_registry import (
 )
 from lib.data.news_signal import get_news_signals
 from lib.data.market_utils import detect_market, normalize_code
+# ADR-0039：资金流字段窗口契约（1 日值不得冒充 5 日）
+from lib.data.data_protocol import (
+    FLOW_WINDOW_1D, FLOW_WINDOW_5D, FUND_FLOW_MISSING_FIELDS,
+    FUND_FLOW_SCHEMA_VERSION, normalize_fund_flow,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -264,7 +269,8 @@ class FundFlowUnavailableError(Exception):
 #: P0（2026-11-20）：缺失曾被伪装成全零 dict（main_net_ratio=0），实测会以
 #: \u0060score_capital_flow(0, 0) == 1.0\u0060 的「假中性分」参与四维加权（L2 权重 35%），
 #: 与真实中性(2.0)/真实强流出(0.0) 不可区分。本标记让缺失在数据层与评分层都显式。
-FUND_FLOW_MISSING = {"main_net_ratio": None, "net_inflow_5d": None}
+# ADR-0039：缺失标记扩为四字段（含显式 flow_window），与真实零值区分。
+FUND_FLOW_MISSING = dict(FUND_FLOW_MISSING_FIELDS)
 
 
 # ADR-0018（2026-11-14）：资金流「市场批量」层——同花顺即时全市场（~5.2k 只，1 call ~12s）。
@@ -359,9 +365,13 @@ def _parse_market_fund_flow(df: pd.DataFrame) -> Dict[str, dict]:
             continue          # 净额全缺失 ⇒ 该股资金流缺失（不产出假零值）
         nf = 0.0 if pd.isna(n) else float(n)
         af = 0.0 if pd.isna(a) else float(a)
+        # ADR-0039：同花顺「即时」是 1 日净额，禁止写入 net_inflow_5d。
         out[str(c)] = {
             "main_net_ratio": (nf / af) if af > 0 else 0,
-            "net_inflow_5d": nf,
+            "net_inflow_1d": nf,
+            "net_inflow_5d": None,
+            "flow_window": FLOW_WINDOW_1D,
+            "schema_version": FUND_FLOW_SCHEMA_VERSION,
         }
     return out
 
@@ -425,14 +435,15 @@ def _market_df_to_map(disk: pd.DataFrame) -> Dict[str, dict]:
     """
     out: Dict[str, dict] = {}
     for _, r in disk.iterrows():
-        ratio = pd.to_numeric(r.get("main_net_ratio"), errors="coerce")
-        net = pd.to_numeric(r.get("net_inflow_5d"), errors="coerce")
-        ratio = 0.0 if pd.isna(ratio) else float(ratio)
-        net = 0.0 if pd.isna(net) else float(net)
-        if not (ratio or net):
+        row = r.to_dict()
+        rec = normalize_fund_flow(row)
+        ratio = rec.get("main_net_ratio")
+        net_1d = rec.get("net_inflow_1d")
+        ratio = 0.0 if ratio is None else float(ratio)
+        net_1d = 0.0 if net_1d is None else float(net_1d)
+        if not (ratio or net_1d):
             continue          # 全零 ⇒ 不可信（真实零流由逐股路径负责）
-        out[normalize_code(r["code"])] = {"main_net_ratio": ratio,
-                                          "net_inflow_5d": net}
+        out[normalize_code(r["code"])] = rec
     return out
 
 
@@ -1017,10 +1028,8 @@ def get_stock_fund_flow(code: str) -> dict:
     try:
         disk = _load_cache(f"fundflow/{code}", max_age_hours=CACHE_TTL.get("fund_flow", 1))
         if not disk.empty:
-            res = {
-                "main_net_ratio": float(disk.iloc[0].get("main_net_ratio", 0) or 0),
-                "net_inflow_5d": float(disk.iloc[0].get("net_inflow_5d", 0) or 0),
-            }
+            # ADR-0039：磁盘缓存按 schema 归一；v1 旧值的「5d」视为 1 日
+            res = normalize_fund_flow(disk.iloc[0].to_dict())
             with _fundflow_cache_lock:
                 _fundflow_cache[code] = res
             return res
@@ -1097,13 +1106,25 @@ def _fetch_fund_flow(code: str) -> dict:
                 if "主力净流入-净占比" in str(col):
                     main_net_ratio = _safe_float(latest[col]) / 100.0
                     break
-            net_inflow_5d = 0.0
+            net_inflow_5d = None
+            net_inflow_1d = None
             recent = df.tail(NET_INFLOW_WINDOW_DAYS)
             for col in df.columns:
                 if "主力净流入-净额" in str(col):
-                    net_inflow_5d = recent[col].sum()
+                    vals = pd.to_numeric(recent[col], errors="coerce").dropna()
+                    # ADR-0039：不足 5 根有效 K 线 → 真 5d 缺失，不拿短窗冒充。
+                    if len(vals) >= NET_INFLOW_WINDOW_DAYS:
+                        net_inflow_5d = float(vals.sum())
+                    net_inflow_1d = _safe_float(latest[col])
                     break
-            return {"main_net_ratio": main_net_ratio, "net_inflow_5d": net_inflow_5d}
+            return {
+                "main_net_ratio": main_net_ratio,
+                "net_inflow_5d": net_inflow_5d,
+                "net_inflow_1d": net_inflow_1d,
+                "flow_window": FLOW_WINDOW_5D if net_inflow_5d is not None else (
+                    FLOW_WINDOW_1D if net_inflow_1d is not None else None),
+                "schema_version": FUND_FLOW_SCHEMA_VERSION,
+            }
     except Exception as e:
         logger.debug(f"[data_layer] akshare 资金流向失败 {code}: {e}")
 

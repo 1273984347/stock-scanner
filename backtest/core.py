@@ -576,22 +576,11 @@ def run_walk_forward(
         all_dates.update(df["trade_date"].tolist())
     dates = sorted(all_dates)
 
-    # 定义策略函数
+    # ADR-0040：策略函数委托给唯一实现（前瞻收益 + Trade schema），
+    # 不再用同期回看收益冒充"信号后 5 日收益"。
     def strategy_fn(market_data, factor_data, dates, symbols, **kwargs):
-        trades = []
-        total_return = 0.0
-        for sym in (symbols or list(market_data.keys())):
-            df = market_data.get(sym)
-            if df is None or len(df) < 60:
-                continue
-            result = compute_all_signals(df)
-            if result and result["combined"]["signal"] == "bullish":
-                trades.append({"code": sym, "signal": "bullish"})
-                # 计算信号后的收益（简化：取信号日后的5日收益）
-                if len(df) > 5:
-                    ret = (df["close"].iloc[-1] / df["close"].iloc[-6] - 1)
-                    total_return += ret
-        return {"trades": trades, "total_return": total_return, "total_trades": len(trades)}
+        from lib.strategy.walkforward import run_strategy_on_window
+        return run_strategy_on_window(market_data, symbols=symbols, signal_offset=kwargs.get("signal_offset", -1))
 
     # 执行 walk-forward
     config = WalkForwardConfig(
@@ -611,7 +600,7 @@ def run_walk_forward(
     summary = summarize_rounds(rounds)
 
     # 持久化
-    save_walkforward_results(strategy_name, summary, len(rounds))
+    save_walkforward_results(strategy_name, summary, len(rounds), rounds=rounds)
 
     return {"rounds": rounds, "summary": summary}
 

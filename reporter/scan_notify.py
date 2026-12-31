@@ -22,6 +22,10 @@ from factors import evaluate_macro_gate
 # P1-6（2026-11-20）：直连真源 lib.data.data_layer——经 scanner 门面会构成
 # scanner→pipeline→本模块→scanner 三节点环（评审 V9）
 from lib.data.data_layer import get_market_sentiment
+# ADR-0038：推送字段边界（候选代码可发 / 持仓明细拒发）
+from lib.infra.push_field_policy import (
+    DEFAULT_TOP_N, MAX_MESSAGE_CHARS, format_allowed_row, truncate_message,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -60,19 +64,20 @@ def get_tenant_token() -> str:
 
 
 def format_stock_table(df: pd.DataFrame, strategy_name: str) -> str:
+    """候选明细段 —— ADR-0038：按字段白名单输出，DENY 优先。
+
+    绝不直接拼 DataFrame 原始列：S7（2026-05-21）的教训正是把候选代码连同
+    持仓类字段一起砍掉。现在用 push_field_policy 做字段级分类，恢复可交易代码。
+    """
     if df.empty:
         return ""
     lines = [f"【{strategy_name}】{len(df)} 只", "-" * 40]
-    cols = [c for c in df.columns if c != "策略"]
-    for _, row in df.iterrows():
-        parts = []
-        for c in cols:
-            val = row[c]
-            if isinstance(val, float):
-                parts.append(f"{val:.2f}")
-            else:
-                parts.append(str(val))
-        lines.append(" | ".join(parts))
+    for _, row in df.head(DEFAULT_TOP_N).iterrows():
+        text = format_allowed_row(row.to_dict())
+        if text:
+            lines.append(text)
+    if len(df) > DEFAULT_TOP_N:
+        lines.append(f"…仅显示前 {DEFAULT_TOP_N} 只（共 {len(df)} 只）")
     return "\n".join(lines)
 
 
@@ -109,7 +114,7 @@ def build_message_content(results: dict, preset: str = "balanced") -> str:
         "【候选股统计】",
     ]
 
-    # 只显示策略和数量，不暴露具体股票明细
+    # ADR-0038：保留计数段（既有契约），并追加候选明细（字段白名单过滤）
     for name, count in strategy_counts.items():
         parts.append(f"  {name}: {count} 只")
 
@@ -117,6 +122,13 @@ def build_message_content(results: dict, preset: str = "balanced") -> str:
         parts.append("  今日无符合条件的候选股")
     else:
         parts.append(f"  共 {total} 只候选股")
+        parts.append("")
+        parts.append("【候选明细】（仅策略输出，不含持仓/账户信息）")
+        for name, df in results.items():
+            if not df.empty:
+                table = format_stock_table(df, name)
+                if table:
+                    parts.append(table)
 
     parts.append("")
     parts.append("=" * 30)
@@ -129,7 +141,7 @@ def build_message_content(results: dict, preset: str = "balanced") -> str:
     parts.append("")
     parts.append("仅供参考，不构成投资建议。")
 
-    return "\n".join(parts)
+    return truncate_message("\n".join(parts), MAX_MESSAGE_CHARS)
 
 
 # 推送重试退避（评审 P0-4/P1-5，2026-11-20）：第 1/2 次失败后分别等待 1s/2s。
@@ -153,9 +165,15 @@ def send_feishu_message(results: dict, preset: str = "balanced",
     deadline = results.get("scan_deadline") if isinstance(results, dict) else None
     results = unwrap_scan_results(results)
     if not results:
+        # ADR-0038 D3：无候选是正常业务结果，写成功日志避免心跳误报失联
+        from reporter.feishu_pusher import log_push_result
+        log_push_result("scan_notify", True, "no candidates")
         logger.info("无结果，跳过推送")
         return True
     if not FEISHU_RECEIVE_ID:
+        # ADR-0038 D3：配置校验唯一落点；必须写 push_log，否则心跳哨兵看不见
+        from reporter.feishu_pusher import log_push_result
+        log_push_result("scan_notify", False, "FEISHU_RECEIVE_ID 未配置")
         logger.error("FEISHU_RECEIVE_ID 未配置")
         return False
     token = get_tenant_token()

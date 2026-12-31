@@ -104,7 +104,7 @@ def test_disk_cache_reused_when_fetch_fails(monkeypatch):
     """底层 fetch 抛异常时，磁盘缓存仍能被复用（跨扫描复用）。"""
     disk_store = {}
     code = "000001"
-    good = {"main_net_ratio": 0.03, "net_inflow_5d": 5.0e7}
+    good = {"main_net_ratio": 0.03, "net_inflow_5d": 5.0e7, "net_inflow_1d": None, "flow_window": 5, "schema_version": 2}  # ADR-0039 真 5d
     disk_store[f"fundflow/{code}"] = pd.DataFrame([good])
 
     def boom(_code):
@@ -116,7 +116,10 @@ def test_disk_cache_reused_when_fetch_fails(monkeypatch):
     monkeypatch.setattr(data_layer, "_save_cache", lambda key, df: None)
 
     res = data_layer.get_stock_fund_flow(code)
-    assert res == good, f"磁盘缓存应被复用，实际返回 {res}"
+    # ADR-0039：磁盘缓存读回经契约归一（补 1d/flow_window 键），逐字段核对
+    assert res["main_net_ratio"] == good["main_net_ratio"]
+    assert res["net_inflow_5d"] == good["net_inflow_5d"]
+    assert res["flow_window"] == 5, f"东财逐股缓存必须是真 5d，实际 {res}"
 
 
 def test_only_nonzero_results_cached(monkeypatch):
@@ -311,7 +314,7 @@ def _install_market_fakes(monkeypatch, disk_store, market_map, market_calls=None
 def test_market_batch_serves_and_skips_per_stock_fetch(monkeypatch):
     """市场批量命中：get_stock_fund_flow 直接返回批量值，不进逐股 fetch（限流排队消除）。"""
     disk_store = {}
-    market_map = {"000001": {"main_net_ratio": 0.04, "net_inflow_5d": 3.0e7}}
+    market_map = {"000001": {"main_net_ratio": 0.04, "net_inflow_1d": 3.0e7, "net_inflow_5d": None, "flow_window": 1, "schema_version": 2}}
     market_calls = _install_market_fakes(monkeypatch, disk_store, market_map)
 
     fetch_calls = {"n": 0}
@@ -323,7 +326,7 @@ def test_market_batch_serves_and_skips_per_stock_fetch(monkeypatch):
     monkeypatch.setattr(data_layer, "_fetch_fund_flow", per_stock_fetch)
 
     res = data_layer.get_stock_fund_flow("000001")
-    assert res == {"main_net_ratio": 0.04, "net_inflow_5d": 3.0e7}
+    assert res == {"main_net_ratio": 0.04, "net_inflow_1d": 3.0e7, "net_inflow_5d": None, "flow_window": 1, "schema_version": 2}
     assert fetch_calls["n"] == 0, "批量命中不得走逐股 fetch"
     assert market_calls["n"] == 1
     # 批量结果落盘（下一次扫描 1h TTL 内不再拉）
@@ -334,8 +337,8 @@ def test_market_batch_one_fetch_per_hour_across_codes(monkeypatch):
     """多只股票共享一次批量拉取（1 call/小时），不再逐股排队。"""
     disk_store = {}
     market_map = {
-        "000001": {"main_net_ratio": 0.04, "net_inflow_5d": 3.0e7},
-        "600519": {"main_net_ratio": 0.02, "net_inflow_5d": 1.0e7},
+        "000001": {"main_net_ratio": 0.04, "net_inflow_1d": 3.0e7, "net_inflow_5d": None, "flow_window": 1, "schema_version": 2},
+        "600519": {"main_net_ratio": 0.02, "net_inflow_1d": 1.0e7, "net_inflow_5d": None, "flow_window": 1, "schema_version": 2},
     }
     market_calls = _install_market_fakes(monkeypatch, disk_store, market_map)
     monkeypatch.setattr(data_layer, "_fetch_fund_flow",
@@ -345,7 +348,7 @@ def test_market_batch_one_fetch_per_hour_across_codes(monkeypatch):
     r2 = data_layer.get_stock_fund_flow("600519")
 
     assert market_calls["n"] == 1, "两只股票应共享一次批量拉取"
-    assert r1["net_inflow_5d"] == 3.0e7 and r2["net_inflow_5d"] == 1.0e7
+    assert r1["net_inflow_1d"] == 3.0e7 and r2["net_inflow_1d"] == 1.0e7
 
 
 def test_market_batch_failure_degrades_and_marks_unavailable(monkeypatch):
@@ -376,21 +379,23 @@ def test_market_batch_failure_degrades_and_marks_unavailable(monkeypatch):
 def test_per_stock_disk_cache_takes_precedence_over_batch(monkeypatch):
     """精确值优先：逐股东财磁盘缓存存在时，压过市场批量（口径差异，ADR-0018 D2）。"""
     disk_store = {}
-    good = {"main_net_ratio": 0.03, "net_inflow_5d": 5.0e7}
+    good = {"main_net_ratio": 0.03, "net_inflow_5d": 5.0e7, "net_inflow_1d": None, "flow_window": 5, "schema_version": 2}  # ADR-0039 真 5d
     disk_store["fundflow/000001"] = pd.DataFrame([good])
-    market_map = {"000001": {"main_net_ratio": 0.99, "net_inflow_5d": 9.9e9}}
+    market_map = {"000001": {"main_net_ratio": 0.99, "net_inflow_1d": 9.9e9, "net_inflow_5d": None, "flow_window": 1, "schema_version": 2}}
     _install_market_fakes(monkeypatch, disk_store, market_map)
 
     res = data_layer.get_stock_fund_flow("000001")
-    assert res == good, "逐股磁盘缓存（东财精确口径）应优先于市场批量"
+    # ADR-0039：逐股磁盘缓存（东财精确口径）= 真 5d，优先于 1d 批量层
+    assert res["net_inflow_5d"] == good["net_inflow_5d"], "逐股真 5d 应优先于批量 1d"
+    assert res["flow_window"] == 5
 
 
 def test_batch_fund_flow_shares_market_cache(monkeypatch):
     """策略路径 _batch_fund_flow 与评分路径共享同一次市场拉取（整场 1 call）。"""
     disk_store = {}
     market_map = {
-        "000001": {"main_net_ratio": 0.04, "net_inflow_5d": 3.0e7},
-        "600519": {"main_net_ratio": 0.02, "net_inflow_5d": 1.0e7},
+        "000001": {"main_net_ratio": 0.04, "net_inflow_1d": 3.0e7, "net_inflow_5d": None, "flow_window": 1, "schema_version": 2},
+        "600519": {"main_net_ratio": 0.02, "net_inflow_1d": 1.0e7, "net_inflow_5d": None, "flow_window": 1, "schema_version": 2},
     }
     market_calls = _install_market_fakes(monkeypatch, disk_store, market_map)
 
@@ -398,13 +403,13 @@ def test_batch_fund_flow_shares_market_cache(monkeypatch):
     r2 = data_layer.get_stock_fund_flow("600519")
 
     assert market_calls["n"] == 1, "两条路径共享一次批量拉取"
-    assert r1["000001"]["net_inflow_5d"] == 3.0e7
+    assert r1["000001"]["net_inflow_1d"] == 3.0e7
     # P0（2026-11-20）：不在榜且逐股也取不到 ⇒ 显式缺失标记，不再用全零冒充
     assert r1["999999"] is not None, "不在榜股票必须以显式缺失标记出现"
     assert r1["999999"].get("main_net_ratio") is None, (
         f"缺失不得用全零冒充，实际 {r1['999999']}"
     )
-    assert r2["net_inflow_5d"] == 1.0e7
+    assert r2["net_inflow_1d"] == 1.0e7
 
 
 if __name__ == "__main__":
