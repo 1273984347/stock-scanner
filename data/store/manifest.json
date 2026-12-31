@@ -18,10 +18,10 @@
       "stale_files": 0
     },
     "events": {
-      "files": 58,
-      "rows": 544,
-      "updated_at": "2026-12-30T20:02:10",
-      "last_key": "lhb/2026-12-30"
+      "files": 60,
+      "rows": 561,
+      "updated_at": "2026-12-31T22:03:26",
+      "last_key": "lhb/2026-12-31"
     },
     "financial": {
       "files": 5580,
@@ -37,28 +37,28 @@
     },
     "index": {
       "files": 3,
-      "rows": 1062,
-      "updated_at": "2026-12-31T00:56:12",
+      "rows": 1065,
+      "updated_at": "2026-12-31T21:58:35",
       "last_key": "000300"
     },
     "kline": {
       "files": 5874,
-      "rows": 1598146,
-      "updated_at": "2026-12-30T22:28:05",
-      "last_key": "600180"
+      "rows": 1599047,
+      "updated_at": "2026-12-31T22:36:45",
+      "last_key": "605208"
     },
     "kline_raw": {
       "files": 5946,
-      "rows": 1617784,
-      "updated_at": "2026-12-30T23:14:48",
-      "last_key": "600180"
+      "rows": 1617876,
+      "updated_at": "2026-12-31T21:59:42",
+      "last_key": "688702"
     },
     "snapshot": {
       "files": 32,
-      "rows": 178377,
-      "updated_at": "2026-12-31T08:45:30",
+      "rows": 178378,
+      "updated_at": "2026-12-31T22:04:58",
       "last_key": "2026-12-31"
     }
   },
-  "updated_at": "2026-12-31T08:45:30"
+  "updated_at": "2026-12-31T22:36:45"
 }
